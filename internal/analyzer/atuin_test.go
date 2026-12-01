@@ -12,12 +12,13 @@ import (
 func at(h, m, s int) time.Time { return time.Date(2026, 3, 4, h, m, s, 0, time.Local) }
 
 func TestParseAtuin(t *testing.T) {
-	out := "2026-03-04 09:00:05\tgit status\x00" +
-		"\n2026-03-04 09:01:00\tgit commit -m \"one\ttwo\"\x00" +
-		"2026-03-04T09:02:00+00:00\techo multi\nline\x00" +
-		"not a time\tls\x00" +
-		"2026-03-04 09:03:00\t   \x00"
-	got := parseAtuin([]byte(out))
+	out := "laptop:me\t2026-03-04 09:00:05\tgit status\x00" +
+		"\nlaptop:me\t2026-03-04 09:01:00\tgit commit -m \"one\ttwo\"\x00" +
+		"laptop:me\t2026-03-04T09:02:00+00:00\techo multi\nline\x00" +
+		"laptop:me\tnot a time\tls\x00" +
+		"server:me\t2026-03-04 09:02:30\tsystemctl restart api\x00" +
+		"laptop:me\t2026-03-04 09:03:00\t   \x00"
+	got := parseAtuin([]byte(out), "laptop")
 	var commands []string
 	for _, e := range got {
 		commands = append(commands, e.Command)
@@ -28,6 +29,11 @@ func TestParseAtuin(t *testing.T) {
 	}
 	if !got[0].Timestamp.Equal(at(9, 0, 5)) || got[0].Program != "git" {
 		t.Errorf("first entry = %+v", got[0])
+	}
+	// When no command is from this host, as when Atuin names it
+	// differently, nothing is left out
+	if all := parseAtuin([]byte(out), "elsewhere"); len(all) != 4 {
+		t.Errorf("with no command from this host, got %d commands, want all 4", len(all))
 	}
 }
 
@@ -73,7 +79,9 @@ func TestReadAtuin(t *testing.T) {
 		t.Skip("the fake atuin is a shell script")
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\nprintf '2026-03-04 09:00:05\\tgit status\\000'\n"
+	// Like an Atuin without --timezone, which fails with it
+	host, _ := os.Hostname()
+	script := "#!/bin/sh\ncase \"$*\" in *--timezone*) exit 2;; esac\nprintf '" + host + ":me\\t2026-03-04 09:00:05\\tgit status\\000'\n"
 	if err := os.WriteFile(filepath.Join(dir, "atuin"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}

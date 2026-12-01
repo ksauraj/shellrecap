@@ -25,15 +25,24 @@ func readAtuin() []CommandEntry {
 	if err != nil {
 		return nil
 	}
+	// --print0 keeps multi-line commands together; the command comes last
+	// so tabs in it don't matter. Times are asked for in local time, which
+	// releases without --timezone print anyway.
+	args := []string{"history", "list", "--print0", "--format", "{host}\t{time}\t{command}"}
+	out, err := runAtuin(exe, append(args, "--timezone", "local")...)
+	if err != nil {
+		if out, err = runAtuin(exe, args...); err != nil {
+			return nil
+		}
+	}
+	host, _ := os.Hostname()
+	return parseAtuin(out, host)
+}
+
+func runAtuin(exe string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	// --print0 keeps multi-line commands together; the command comes last
-	// so tabs in it don't matter
-	out, err := exec.CommandContext(ctx, exe, "history", "list", "--print0", "--format", "{time}\t{command}").Output()
-	if err != nil {
-		return nil
-	}
-	return parseAtuin(out)
+	return exec.CommandContext(ctx, exe, args...).Output()
 }
 
 // atuinTimeLayouts are the ways Atuin has written {time}, in local time
@@ -41,11 +50,29 @@ func readAtuin() []CommandEntry {
 var atuinTimeLayouts = []string{"2006-01-02 15:04:05", time.RFC3339Nano, "2006-01-02 15:04:05.999999999 -07:00:00",
 	"2006-01-02 15:04:05 -07:00:00"}
 
-// parseAtuin reads `atuin history list --print0 --format "{time}\t{command}"`
-func parseAtuin(out []byte) []CommandEntry {
-	var entries []CommandEntry
-	for _, record := range bytes.Split(out, []byte{0}) {
-		line := strings.TrimLeft(string(record), "\r\n")
+// parseAtuin reads `atuin history list --print0 --format
+// "{host}\t{time}\t{command}"`. Atuin syncs history between machines, and
+// only this one's is the Recap's: when any command is from this host,
+// commands from others are left out. Atuin writes the host as
+// "hostname:user".
+func parseAtuin(out []byte, thisHost string) []CommandEntry {
+	type record struct {
+		host string
+		e    CommandEntry
+	}
+	var records []record
+	local := false
+	for _, raw := range bytes.Split(out, []byte{0}) {
+		line := strings.TrimLeft(string(raw), "\r\n")
+		hostTab := strings.IndexByte(line, '\t')
+		if hostTab < 0 {
+			continue
+		}
+		host := line[:hostTab]
+		if i := strings.IndexByte(host, ':'); i >= 0 {
+			host = host[:i]
+		}
+		line = line[hostTab+1:]
 		tab := strings.IndexByte(line, '\t')
 		if tab < 0 {
 			continue
@@ -63,7 +90,15 @@ func parseAtuin(out []byte) []CommandEntry {
 		}
 		e := CommandEntry{Command: command, Program: ProgramName(command), Timestamp: at}
 		e.Categories = categorizeCommand(e.Program)
-		entries = append(entries, e)
+		isLocal := thisHost != "" && strings.EqualFold(host, thisHost)
+		local = local || isLocal
+		records = append(records, record{host: host, e: e})
+	}
+	var entries []CommandEntry
+	for _, r := range records {
+		if !local || strings.EqualFold(r.host, thisHost) {
+			entries = append(entries, r.e)
+		}
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Timestamp.Before(entries[j].Timestamp) })
 	return entries

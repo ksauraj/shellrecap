@@ -121,8 +121,9 @@ shellrecap reads every shell history it finds and shows them together.
 If you use [Atuin](https://atuin.sh), shellrecap reads its history too, with the time of every
 command, by running `atuin history list` on your machine. Commands both Atuin and a shell saved are
 counted once, and untimed shell history takes Atuin's times, so bash without `HISTTIMEFORMAT` still
-gets a full Recap. Commands only Atuin has, like ones synced from other machines, are listed as
-`atuin`. Set `SHELLRECAP_NO_ATUIN=1` to leave it out.
+gets a full Recap. Commands from other machines that Atuin synced are left out, since the Recap is
+this machine's, and commands only Atuin has are listed as `atuin`. Set `SHELLRECAP_NO_ATUIN=1` to
+leave it out.
 
 Times are what the Recap's year, the hours you work and your streaks come from. History without
 them still counts toward everything else, and the Recap covers all of it when none of your history
