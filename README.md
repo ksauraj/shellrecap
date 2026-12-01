@@ -111,11 +111,18 @@ shellrecap reads every shell history it finds and shows them together.
 | Shell       | History it reads                                                     | Times saved                        |
 |-------------|----------------------------------------------------------------------|------------------------------------|
 | bash        | `~/.bash_history`, or where your config sets `HISTFILE`              | When `HISTTIMEFORMAT` is set       |
+| Atuin       | `atuin history list`, when Atuin is installed                        | Always                             |
 | zsh         | `~/.zsh_history`, `~/.histfile`, `~/.zhistory`, the same in `$ZDOTDIR`, or where your config sets `HISTFILE` | With `EXTENDED_HISTORY` |
 | fish        | `~/.local/share/fish/fish_history`                                   | Always                             |
 | PowerShell  | PSReadLine's history: `%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine` on Windows, `~/.local/share/powershell/PSReadLine` elsewhere | Never |
 | cmd         | Clink's history, `%LOCALAPPDATA%\clink\clink_history`               | With `clink set history.time_stamp save` |
 | Nushell     | `history.txt` in Nushell's config folder                             | Never in the default text format   |
+
+If you use [Atuin](https://atuin.sh), shellrecap reads its history too, with the time of every
+command, by running `atuin history list` on your machine. Commands both Atuin and a shell saved are
+counted once, and untimed shell history takes Atuin's times, so bash without `HISTTIMEFORMAT` still
+gets a full Recap. Commands only Atuin has, like ones synced from other machines, are listed as
+`atuin`. Set `SHELLRECAP_NO_ATUIN=1` to leave it out.
 
 Times are what the Recap's year, the hours you work and your streaks come from. History without
 them still counts toward everything else, and the Recap covers all of it when none of your history

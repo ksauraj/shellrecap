@@ -16,7 +16,9 @@ import (
 // AnalyzeShells reads the history of every shell on this machine and
 // analyzes it
 func AnalyzeShells() tea.Msg {
-	return Analyze(Load(thisSystem().sources()))
+	data := Load(thisSystem().sources())
+	mergeAtuin(&data, readAtuin())
+	return Analyze(data)
 }
 
 // Analyze fills in the insights for the histories in data
