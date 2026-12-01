@@ -111,6 +111,7 @@ type Model struct {
 	revealStart         int // frame the current view or slide appeared at
 	share               shareState
 	keys                keysState
+	times               timesState
 	settings            config.Config
 	demo                bool // showing the made-up year of --demo
 	// toast is a short message shown in the footer until toastUntil
@@ -384,12 +385,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.keys.open {
 			return m.handleKeysKey(msg)
 		}
+		if m.times.open {
+			return m.handleTimesKey(msg.String()), nil
+		}
 
 		switch key := msg.String(); key {
 		case "s":
 			return m, m.startShare()
 		case "a":
 			m.openKeys()
+			return m, nil
+		case "T":
+			m.openTimes()
 			return m, nil
 		case "t":
 			m.nextTheme()
@@ -585,6 +592,10 @@ func (m *Model) syncContent() {
 		m.viewport.SetContent(render.RenderKeysPanel(m.keysPanel(), m.width))
 		return
 	}
+	if m.times.open {
+		m.viewport.SetContent(render.RenderTimesPanel(m.timesPanel(), m.width))
+		return
+	}
 
 	anim := m.anim()
 	var content string
@@ -643,6 +654,8 @@ func (m Model) View() string {
 		help = "↑↓: choose • space ←→: change • enter: create • esc: back • q: quit"
 	case m.share.open:
 		help = "esc: close • q: quit"
+	case m.times.open:
+		help = "y: add the lines • esc: close • q: quit"
 	case m.onWrappedTab():
 		help = "←→: slides • Space: pause • Tab: views • s: share • a: AI keys • t: theme • r: refresh • q: quit"
 	}

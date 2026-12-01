@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/bubbletea"
 	"github.com/ksauraj/shellrecap/internal/ai"
 	"github.com/ksauraj/shellrecap/internal/config"
+	"github.com/ksauraj/shellrecap/internal/histsetup"
 	"github.com/ksauraj/shellrecap/internal/models"
 	"github.com/ksauraj/shellrecap/internal/share"
 	"github.com/ksauraj/shellrecap/internal/theme"
@@ -21,8 +22,13 @@ func main() {
 	ai.SetSavedKey(ai.Gemini, keys.Gemini)
 	ai.SetSavedKey(ai.Groq, keys.Groq)
 
-	if len(os.Args) > 1 && os.Args[1] == "share" {
-		os.Exit(share.Command(os.Args[2:]))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "share":
+			os.Exit(share.Command(os.Args[2:]))
+		case "setup":
+			os.Exit(histsetup.Command(os.Args[2:]))
+		}
 	}
 
 	var cfg models.Config
@@ -37,7 +43,8 @@ func main() {
 	version := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: shellrecap [flags]\n"+
-			"       shellrecap share [flags]   save your recap as GIFs and pictures to post\n\nFlags:\n")
+			"       shellrecap share [flags]   save your recap as GIFs and pictures to post\n"+
+			"       shellrecap setup [--yes]   start saving when each command ran, for the Recap\n\nFlags:\n")
 		flag.PrintDefaults()
 		fmt.Fprintf(flag.CommandLine.Output(), "\nEnvironment:\n"+
 			"  GEMINI_API_KEY, GROQ_API_KEY   API keys for the AI slides, or press a in the app to paste them\n"+

@@ -108,13 +108,7 @@ func unixSources(home, suffix string, getenv func(string) string) []Source {
 		}
 		return paths
 	}
-	// What a HISTFILE setting may refer to
-	vars := map[string]string{"HOME": home}
-	for _, name := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
-		if dir := getenv(name); filepath.IsAbs(dir) {
-			vars[name] = dir
-		}
-	}
+	vars := homeVars(home, getenv)
 	// HISTFILE is rarely exported, but when it is it belongs to the shell
 	// shellrecap was started from
 	exported := func(shell string) []string {
@@ -129,15 +123,7 @@ func unixSources(home, suffix string, getenv func(string) string) []Source {
 		// where Prezto does
 		Paths:  in(".zsh_history", ".histfile", ".zhistory"),
 		Config: in(".zshrc", ".zsh_plugins", ".zprofile")}
-	// ZDOTDIR moves zsh's files. It's often set in ~/.zshenv, so it's only
-	// in the environment when shellrecap is started from zsh
-	zdotdir := getenv("ZDOTDIR")
-	if !filepath.IsAbs(zdotdir) {
-		zdotdir = ""
-		if set := assigned(in(".zshenv"), "ZDOTDIR", vars); len(set) > 0 {
-			zdotdir = set[len(set)-1]
-		}
-	}
+	zdotdir := ZshDir(home, getenv)
 	zshSettings := in(".zshenv", ".zprofile", ".zshrc")
 	if zdotdir != "" {
 		vars["ZDOTDIR"] = zdotdir
@@ -164,6 +150,30 @@ func unixSources(home, suffix string, getenv func(string) string) []Source {
 			Paths:  []string{filepath.Join(fishData, "fish", "fish_history")},
 			Config: []string{filepath.Join(fishConfig, "fish", "config.fish")}},
 	}
+}
+
+// homeVars are the variables a setting in a shell's files may refer to
+func homeVars(home string, getenv func(string) string) map[string]string {
+	vars := map[string]string{"HOME": home}
+	for _, name := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		if dir := getenv(name); filepath.IsAbs(dir) {
+			vars[name] = dir
+		}
+	}
+	return vars
+}
+
+// ZshDir is where zsh keeps its files when ZDOTDIR moves them, or "" for
+// the home folder. ZDOTDIR is often set in ~/.zshenv, so it's only in the
+// environment when shellrecap is started from zsh.
+func ZshDir(home string, getenv func(string) string) string {
+	if dir := getenv("ZDOTDIR"); filepath.IsAbs(dir) {
+		return dir
+	}
+	if set := assigned([]string{filepath.Join(home, ".zshenv")}, "ZDOTDIR", homeVars(home, getenv)); len(set) > 0 {
+		return set[len(set)-1]
+	}
+	return ""
 }
 
 // assignment is a line of a shell's configuration that sets a variable,

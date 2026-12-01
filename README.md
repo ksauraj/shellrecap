@@ -119,13 +119,25 @@ shellrecap reads every shell history it finds and shows them together.
 
 Times are what the Recap's year, the hours you work and your streaks come from. History without
 them still counts toward everything else, and the Recap covers all of it when none of your history
-has times. To start saving them:
+has times. To start saving them, press `T` in the app or run:
+
+```bash
+shellrecap setup
+```
+
+It shows the lines it would add to which file, `~/.zshrc` or `~/.bashrc` (`~/.bash_profile` on
+macOS), and only adds them once you say yes. It only adds what's missing, never changes anything
+else, and marks the lines `# Added by shellrecap`. To do it yourself:
 
 ```bash
 # bash: add to ~/.bashrc
 export HISTTIMEFORMAT='%F %T '
+HISTSIZE=50000
+HISTFILESIZE=50000
 # zsh: add to ~/.zshrc
 setopt EXTENDED_HISTORY
+HISTSIZE=50000
+SAVEHIST=50000
 ```
 
 ```bat
@@ -145,15 +157,8 @@ one worked out by running a command isn't.
 
 The zsh that comes with macOS doesn't save times and keeps only your last 1,000 commands, so a
 Mac that was never set up gets a short Recap of all its history, without the heatmap, the hours
-you work or streaks. Add this to `~/.zshrc` and next year's Recap has everything:
-
-```bash
-setopt EXTENDED_HISTORY
-HISTSIZE=50000
-SAVEHIST=50000
-```
-
-Oh My Zsh and Prezto already do this. On macOS your choices are saved in
+you work or streaks. Press `T` in the app, or run `shellrecap setup`, and next year's Recap has
+everything. Oh My Zsh and Prezto already do this. On macOS your choices are saved in
 `~/Library/Application Support/shellrecap` and AI slides are cached in
 `~/Library/Caches/shellrecap`. Sharing uses the clipboard, browser and Finder that come with
 macOS, so there's nothing else to install.
@@ -327,6 +332,7 @@ made-up developer's year, the same every time, and `shellrecap share --demo` mak
 | `Space`                   | Pause / resume slide autoplay in Recap         |
 | `s`                       | Share your recap                               |
 | `a`                       | Advanced: paste your own Gemini or Groq API key |
+| `T`                       | Start saving when each command ran              |
 | `t`                       | Switch to the next color theme                 |
 | `r`                       | Re-read history and regenerate AI slides       |
 | `q`                       | Quit application                               |

@@ -9,6 +9,7 @@ import (
 	"github.com/ksauraj/shellrecap/internal/ai"
 	"github.com/ksauraj/shellrecap/internal/analyzer"
 	"github.com/ksauraj/shellrecap/internal/config"
+	"github.com/ksauraj/shellrecap/internal/histsetup"
 	"github.com/ksauraj/shellrecap/internal/share"
 	"github.com/ksauraj/shellrecap/internal/theme"
 )
@@ -381,5 +382,42 @@ func TestDemoHasNoAISlides(t *testing.T) {
 	m := testModelWith(t, Config{Demo: true}, "a-gemini-key", "")
 	if cmd := m.loadAISlides(false); cmd != nil || m.aiStatus != aiDisabled {
 		t.Errorf("the demo asked the AI for slides: status %v", m.aiStatus)
+	}
+}
+
+func TestTimesPanel(t *testing.T) {
+	var applied []histsetup.Change
+	oldPlan, oldApply := planTimes, applyTimes
+	t.Cleanup(func() { planTimes, applyTimes = oldPlan, oldApply })
+	planTimes = func(shells []string) []histsetup.Change {
+		return []histsetup.Change{{Shell: "zsh", File: "/home/me/.zshrc", Lines: []string{"setopt EXTENDED_HISTORY"}}}
+	}
+	applyTimes = func(c histsetup.Change) error {
+		applied = append(applied, c)
+		return nil
+	}
+
+	m := press(t, testModel(t, ""), "T")
+	view := plain(m.View())
+	for _, want := range []string{"Save command times", "add to /home/me/.zshrc", "setopt EXTENDED_HISTORY", "y add them"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("times panel is missing %q:\n%s", want, view)
+		}
+	}
+	// Nothing is written until y
+	m = press(t, m, "n")
+	if len(applied) != 0 {
+		t.Fatal("a key other than y added the lines")
+	}
+	m = press(t, m, "y")
+	if len(applied) != 1 || !strings.Contains(plain(m.View()), "Open a new terminal") {
+		t.Errorf("y applied %d changes:\n%s", len(applied), plain(m.View()))
+	}
+	m = press(t, m, "y")
+	if len(applied) != 1 {
+		t.Error("pressing y again added the lines twice")
+	}
+	if m = press(t, m, "esc"); m.times.open {
+		t.Error("esc didn't close the panel")
 	}
 }

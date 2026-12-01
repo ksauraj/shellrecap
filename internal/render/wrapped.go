@@ -68,9 +68,10 @@ func BuildWrappedSlides(s analyzer.WrappedStats, width int, anim Anim) []types.S
 	}
 	if s.AllTime {
 		intro.Title = "Your Shell History, Recapped"
-		intro.Footer = fmt.Sprintf("None of your history is timestamped in %d, so this covers everything found.", s.Year)
+		intro.Footer = fmt.Sprintf("None of your history is timestamped in %d, so this covers everything found. "+
+			"Press T to start saving times.", s.Year)
 	} else if len(s.UntimedShells) > 0 {
-		intro.Footer = fmt.Sprintf("Your %s history has no timestamps, so it isn't counted here.",
+		intro.Footer = fmt.Sprintf("Your %s history has no timestamps, so it isn't counted here. Press T to start saving them.",
 			strings.Join(s.UntimedShells, " and "))
 	}
 	if s.HasTimes {
