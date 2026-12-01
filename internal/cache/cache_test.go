@@ -80,3 +80,21 @@ func TestFreshFor(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalSlidesUnderTheirModel(t *testing.T) {
+	t.Setenv("SHELLRECAP_CACHE_DIR", t.TempDir())
+	for i, model := range []string{"llama3.2", "qwen3"} {
+		entry := WrappedEntry{Year: 2026, Provider: ai.Local, Model: model, CreatedAt: time.Unix(int64(1000+i), 0),
+			Sections: []ai.Section{{Title: model}}}
+		if err := SaveWrapped(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, ok := LoadWrapped(2026, ai.Target{Provider: ai.Local})
+	if !ok || got.Model != "qwen3" {
+		t.Errorf("slides for the local server's first model = %+v, %v; want the newest", got, ok)
+	}
+	if _, ok := LoadWrapped(2025, ai.Target{Provider: ai.Local}); ok {
+		t.Error("found local slides for a year there are none")
+	}
+}

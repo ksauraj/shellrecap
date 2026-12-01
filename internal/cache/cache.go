@@ -74,6 +74,11 @@ func wrappedPath(year int, target ai.Target) (string, error) {
 // LoadWrapped returns the cached AI slides written by target for the given
 // year, if any
 func LoadWrapped(year int, target ai.Target) (WrappedEntry, bool) {
+	// A local server's first model is only known once it's asked, so its
+	// slides are under the model's own name
+	if target.Provider == ai.Local && target.Model == "" {
+		return newestLocal(year)
+	}
 	path, err := wrappedPath(year, target)
 	if err != nil {
 		return WrappedEntry{}, false
@@ -88,6 +93,32 @@ func LoadWrapped(year int, target ai.Target) (WrappedEntry, bool) {
 		return WrappedEntry{}, false
 	}
 	return entry, true
+}
+
+// newestLocal returns the newest slides any local model wrote for year
+func newestLocal(year int) (WrappedEntry, bool) {
+	dir, err := Dir()
+	if err != nil {
+		return WrappedEntry{}, false
+	}
+	paths, _ := filepath.Glob(filepath.Join(dir, fmt.Sprintf("wrapped-%d-%s-*.json", year, ai.Local)))
+	var newest WrappedEntry
+	found := false
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var entry WrappedEntry
+		if json.Unmarshal(data, &entry) != nil || entry.Year != year || entry.Provider != ai.Local ||
+			len(entry.Sections) == 0 {
+			continue
+		}
+		if !found || entry.CreatedAt.After(newest.CreatedAt) {
+			newest, found = entry, true
+		}
+	}
+	return newest, found
 }
 
 // SaveWrapped stores AI slides so later runs can skip the API call

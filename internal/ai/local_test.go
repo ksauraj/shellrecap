@@ -38,7 +38,7 @@ func fakeLocal(t *testing.T, structured bool, requests *[]string) string {
 	return server.URL + "/v1"
 }
 
-func TestLocalFirstWhenConfigured(t *testing.T) {
+func TestOnlyLocalWhenConfigured(t *testing.T) {
 	withKeys(t, "gemini-key", "")
 	var requests []string
 	t.Setenv("SHELLRECAP_AI_URL", fakeLocal(t, true, &requests))
@@ -126,5 +126,20 @@ func TestAutoWithoutLocal(t *testing.T) {
 		if target.Provider == Local {
 			t.Error("the local provider is tried without SHELLRECAP_AI_URL")
 		}
+	}
+}
+
+// With a local model set up, its being down never sends the summary to
+// Gemini or Groq
+func TestLocalNeverFallsBackToTheCloud(t *testing.T) {
+	withKeys(t, "gemini-key", "groq-key")
+	t.Setenv("SHELLRECAP_AI_URL", "http://127.0.0.1:1/v1")
+	for _, target := range Targets(Options{}) {
+		if target.Provider != Local {
+			t.Errorf("%s would be asked with a local model set up", target)
+		}
+	}
+	if _, err := Generate("stats", Options{}); err == nil {
+		t.Error("a local model that's down gave slides")
 	}
 }

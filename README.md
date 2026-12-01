@@ -309,7 +309,8 @@ provider has a backup model for when its preferred one is overloaded. Both work 
 
 To keep even the summary on your machine, run a model locally with [Ollama](https://ollama.com),
 LM Studio, llama.cpp or anything else with an OpenAI-compatible API, and tell shellrecap where it
-is. It's tried before Gemini and Groq, and its first model is used unless you name one:
+is. Then it's the only one asked: if it's down, there are no AI slides rather than the summary going
+to Gemini or Groq. Its first model is used unless you name one:
 
 ```bash
 export SHELLRECAP_AI_URL=http://localhost:11434/v1   # Ollama; LM Studio is http://localhost:1234/v1

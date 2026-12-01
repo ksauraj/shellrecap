@@ -1,7 +1,7 @@
 // internal/ai/ai.go
 
-// Package ai writes the AI slides of the Recap. It tries a local model
-// first when SHELLRECAP_AI_URL is set, then Gemini, then Groq, unless a
+// Package ai writes the AI slides of the Recap. It asks a local model when
+// SHELLRECAP_AI_URL is set, and otherwise tries Gemini, then Groq, unless a
 // provider is chosen explicitly.
 package ai
 
@@ -131,12 +131,13 @@ const requestTimeout = 15 * time.Second
 
 // Targets lists the providers and models to try, in order. A model chosen
 // with --model or GEMINI_MODEL / GROQ_MODEL replaces the provider's
-// defaults. A local model is tried first when SHELLRECAP_AI_URL says where
-// it is, since nothing then leaves your machine.
+// defaults. When SHELLRECAP_AI_URL says where a local model is, it's the
+// only one asked: it was set up so the summary stays on your machine, and
+// falling back to Gemini or Groq when it's down would send it after all.
 func Targets(opts Options) []Target {
 	names := []string{Gemini, Groq}
 	if localConfigured() {
-		names = append([]string{Local}, names...)
+		names = []string{Local}
 	}
 	if opts.Provider != "" && opts.Provider != Auto {
 		names = []string{opts.Provider}
