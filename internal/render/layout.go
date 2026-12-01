@@ -19,7 +19,10 @@ type Anim struct {
 }
 
 const (
-	maxGridWidth = 110
+	// maxGridWidth is as wide as the views get. A Recap slide this wide has
+	// room for the heatmap of a whole year, up to 54 weeks, with a gap
+	// between the weeks, which keeps its days square
+	maxGridWidth = 120
 	// twoColumnMin is the narrowest terminal that gets two cards per row
 	twoColumnMin = 80
 )

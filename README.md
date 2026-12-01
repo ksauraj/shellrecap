@@ -327,7 +327,7 @@ Press `s` in the app, or run `shellrecap share`, and your recap is saved as GIFs
 |----------------------------------------|------------------------------------------------------|------------------------------|
 | `shellrecap-2026-recap.gif`            | Every Recap slide, animated, under 1 MB              | X, Discord, Reddit, Slack    |
 | `shellrecap-2026-tour.gif`             | Every tab, then the Recap slides, animated           | X, Discord, Reddit, Slack    |
-| `shellrecap-2026-poster.png`           | A one-image summary poster                           | Instagram, LinkedIn, Bluesky |
+| `shellrecap-2026-poster.png`           | A one-image summary poster                           | X, LinkedIn, Bluesky         |
 | `shellrecap-2026-overview.png` and the other tabs | A picture of each tab                     | Posts with several pictures  |
 | `shellrecap-2026-slide-01.png` and on  | A picture of each Recap slide (off by default)       | Carousels                    |
 
@@ -343,8 +343,8 @@ Press `c` in the share menu to customize what's created:
 |---------------|---------------------------------------------------------------------------------|
 | Images        | Any of the Recap GIF, tour GIF, poster, tab pictures and slide pictures         |
 | AI slides     | Include the AI-written slides or leave them out                                 |
-| GIF size      | `standard` (1080x1080 Recap, 1280x960 tour) or `small` (720x720, 960x720)       |
-| Picture shape | `portrait` (1080x1350), `story` (1080x1920), `square` (1080x1080) or `landscape` (1920x1080) |
+| GIF size      | `standard` (1280x720) or `small` (960x540), both landscape                      |
+| Picture shape | `landscape` (1920x1080, the default), `portrait` (1080x1350), `story` (1080x1920) or `square` (1080x1080) |
 | Image theme   | `dark`, `black` (pitch black) or `light`                                        |
 
 Your choices are saved in `~/.config/shellrecap/config.json` on Linux

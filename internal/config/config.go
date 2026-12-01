@@ -24,22 +24,22 @@ var Outputs = []string{RecapGIF, TourGIF, Poster, Tabs, Slides}
 
 // GIF sizes
 const (
-	GIFStandard = "standard" // 1080x1080 Recap, 1280x960 tour: fits X
-	GIFSmall    = "small"    // 720x720 Recap, 960x720 tour: lighter
+	GIFStandard = "standard" // 1280x720, 16:9: the widest X takes
+	GIFSmall    = "small"    // 960x540: lighter
 )
 
 // Image shapes for the pictures
 const (
+	Landscape = "landscape" // 1920x1080, 16:9: X, LinkedIn, Discord and blog posts
 	Portrait  = "portrait"  // 1080x1350, 4:5: Instagram and LinkedIn feeds
 	Story     = "story"     // 1080x1920, 9:16: stories
 	Square    = "square"    // 1080x1080
-	Landscape = "landscape" // 1920x1080, 16:9
 )
 
 // GIFSizes and Shapes list the choices, in the order they're offered
 var (
 	GIFSizes    = []string{GIFStandard, GIFSmall}
-	Shapes      = []string{Portrait, Story, Square, Landscape}
+	Shapes      = []string{Landscape, Portrait, Story, Square}
 	ImageThemes = []string{"dark", "black", "light"}
 )
 
@@ -75,7 +75,7 @@ func Defaults() Config {
 		Share: Share{
 			Outputs:    []string{RecapGIF, TourGIF, Poster, Tabs},
 			GIFSize:    GIFStandard,
-			Shape:      Portrait,
+			Shape:      Landscape,
 			ImageTheme: "dark",
 		},
 	}

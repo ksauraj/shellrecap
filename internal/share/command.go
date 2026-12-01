@@ -354,7 +354,7 @@ func Describe(o Output) string {
 	case config.TourGIF:
 		return fmt.Sprintf("animated tour of the app · %.1f MB", float64(o.Bytes)/1e6)
 	case config.Poster:
-		return "summary poster · for Instagram, LinkedIn, Bluesky"
+		return "summary poster · for X, LinkedIn, Bluesky"
 	case config.Tabs:
 		return "the " + o.Name + " tab"
 	}

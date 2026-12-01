@@ -210,13 +210,13 @@ func TestCustomizeShare(t *testing.T) {
 	m = press(t, m, "c")
 	view := plain(m.View())
 	for _, want := range []string{"Customize your share images", "> Recap GIF", "[x] on", "Slide pictures", "[ ] off",
-		"‹ Standard ›", "‹ Portrait ›", "‹ Dark ›", "Create images"} {
+		"‹ Standard ›", "‹ Landscape ›", "‹ Dark ›", "Create images"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("customize panel is missing %q:\n%s", want, view)
 		}
 	}
 
-	// Turn on slide pictures, pick the story shape and the black theme
+	// Turn on slide pictures, pick the portrait shape and the black theme
 	down := tea.KeyMsg{Type: tea.KeyDown}
 	right := tea.KeyMsg{Type: tea.KeyRight}
 	space := tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
@@ -224,8 +224,8 @@ func TestCustomizeShare(t *testing.T) {
 		m = update(t, m, key)
 	}
 	s := m.settings.Share
-	if !s.Has(config.Slides) || s.Shape != config.Story || s.ImageTheme != "black" {
-		t.Fatalf("settings = %+v, want slides on, story shape, black theme", s)
+	if !s.Has(config.Slides) || s.Shape != config.Portrait || s.ImageTheme != "black" {
+		t.Fatalf("settings = %+v, want slides on, portrait shape, black theme", s)
 	}
 	if len(fake.saved) != 3 {
 		t.Errorf("settings were saved %d times, want after each of the 3 changes", len(fake.saved))
@@ -239,7 +239,7 @@ func TestCustomizeShare(t *testing.T) {
 		t.Fatal("enter on Create didn't start creating the images")
 	}
 	m = update(t, m, cmd())
-	if fake.lastShare.Shape != config.Story || !fake.lastShare.Has(config.Slides) {
+	if fake.lastShare.Shape != config.Portrait || !fake.lastShare.Has(config.Slides) {
 		t.Errorf("created with %+v, want the new choices", fake.lastShare)
 	}
 }

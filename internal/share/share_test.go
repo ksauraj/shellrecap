@@ -326,9 +326,17 @@ func TestPosterFitsWithoutOptionalData(t *testing.T) {
 	r := testRecap()
 	r.Stats.Typos, r.Stats.TotalTypos, r.Stats.NewPrograms, r.Stats.HasTimes = nil, 0, nil, false
 	r.AI = nil
-	for _, line := range strings.Split(render.RenderPoster(r.Stats, ""), "\n") {
-		if w := len([]rune(stripANSI(line))); w > render.PosterCols {
-			t.Errorf("poster line is %d columns, over %d: %q", w, render.PosterCols, stripANSI(line))
+	for _, poster := range []struct {
+		text string
+		cols int
+	}{
+		{render.RenderPoster(r.Stats, ""), render.PosterCols},
+		{render.RenderPosterWide(r.Stats, ""), render.PosterWideCols},
+	} {
+		for _, line := range strings.Split(poster.text, "\n") {
+			if w := len([]rune(stripANSI(line))); w > poster.cols {
+				t.Errorf("poster line is %d columns, over %d: %q", w, poster.cols, stripANSI(line))
+			}
 		}
 	}
 }

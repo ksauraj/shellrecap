@@ -31,10 +31,10 @@ type Recap struct {
 type size struct{ w, h int }
 
 var (
-	// The Recap GIF is square and the tour 4:3; at the standard size both
-	// fit X, which takes GIFs up to 1280x1080
-	recapGIFSizes = map[string]size{config.GIFStandard: {1080, 1080}, config.GIFSmall: {720, 720}}
-	tourGIFSizes  = map[string]size{config.GIFStandard: {1280, 960}, config.GIFSmall: {960, 720}}
+	// Both GIFs are 16:9, which is how feeds and chats preview them. The
+	// standard size is the widest X takes: GIFs up to 1280x1080
+	recapGIFSizes = map[string]size{config.GIFStandard: {1280, 720}, config.GIFSmall: {960, 540}}
+	tourGIFSizes  = map[string]size{config.GIFStandard: {1280, 720}, config.GIFSmall: {960, 540}}
 	// shapes are the picture sizes
 	shapes = map[string]size{
 		config.Portrait:  {1080, 1350},
@@ -45,10 +45,14 @@ var (
 )
 
 const (
-	// slideCols is the width the Recap GIF's slides are rendered at
+	// slideCols is the width the slide pictures are rendered at
 	slideCols = 64
+	// gifSlideCols is the width the Recap GIF renders its slides at: wide
+	// enough to fill a 16:9 frame, and for the heatmap to show the whole
+	// year with a gap between its weeks, which keeps its days square
+	gifSlideCols = 120
 	// tourCols is the width the tour renders the app at
-	tourCols = 100
+	tourCols = 110
 	// maxGIFPixels and maxGIFFrames keep GIFs within X's limits of 300
 	// million pixels and 350 frames in total
 	maxGIFPixels = 300_000_000
@@ -248,7 +252,7 @@ func WriteRecapGIF(w io.Writer, r Recap, gifSize string) error {
 		return scene{header: r.brand(), content: card, footer: credit(), center: true}
 	}
 
-	final := r.slides(slideCols, render.Anim{Progress: 1})
+	final := r.slides(gifSlideCols, render.Anim{Progress: 1})
 	if len(final) == 0 {
 		return fmt.Errorf("there are no slides to share")
 	}
@@ -256,13 +260,13 @@ func WriteRecapGIF(w io.Writer, r Recap, gifSize string) error {
 	for _, card := range final {
 		scenes = append(scenes, recapScene(card))
 	}
-	rend := newRenderer(fitCell(slideCols, tallest(scenes), sz))
+	rend := newRenderer(fitCell(gifSlideCols, tallest(scenes), sz))
 
 	perSlide, reveal := slideTiming(len(final), sz)
 	return encodeGIF(w, perSlide*len(final), func(i int) (*image.RGBA, int) {
 		slide, tick := i/perSlide, i%perSlide
-		card := r.slides(slideCols, render.Anim{Progress: ease(tick, reveal), Frame: i})[slide]
-		return rend.paint(sz, slideCols, recapScene(card)), frameDelay
+		card := r.slides(gifSlideCols, render.Anim{Progress: ease(tick, reveal), Frame: i})[slide]
+		return rend.paint(sz, gifSlideCols, recapScene(card)), frameDelay
 	})
 }
 
@@ -329,7 +333,11 @@ func picture(w io.Writer, sz size, cols int, s scene) error {
 // WritePoster writes the one-image summary of the year as a PNG
 func WritePoster(w io.Writer, r Recap, shape string) error {
 	useShareStyle()
-	return picture(w, shapes[shape], render.PosterCols, scene{content: render.RenderPoster(r.Stats, r.persona()), center: true})
+	cols, content := render.PosterCols, render.RenderPoster(r.Stats, r.persona())
+	if shape == config.Landscape {
+		cols, content = render.PosterWideCols, render.RenderPosterWide(r.Stats, r.persona())
+	}
+	return picture(w, shapes[shape], cols, scene{content: content, center: true})
 }
 
 // pictureCols is how wide the dashboard is pictured: the narrowest that

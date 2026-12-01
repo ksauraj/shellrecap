@@ -238,19 +238,19 @@ var shareChoices = []struct {
 	{label: "GIF size", values: config.GIFSizes, labels: map[string]string{
 		config.GIFStandard: "Standard", config.GIFSmall: "Small"}},
 	{label: "Picture shape", values: config.Shapes, labels: map[string]string{
-		config.Portrait: "Portrait", config.Story: "Story", config.Square: "Square", config.Landscape: "Landscape"}},
+		config.Landscape: "Landscape", config.Portrait: "Portrait", config.Story: "Story", config.Square: "Square"}},
 	{label: "Image theme", values: config.ImageThemes, labels: map[string]string{
 		"dark": "Dark", "black": "Pitch black", "light": "Light"}},
 }
 
 // choiceNotes describe each value of the choices with several values
 var choiceNotes = map[string]string{
-	config.GIFStandard: "1080x1080 Recap, 1280x960 tour, fits X",
-	config.GIFSmall:    "720x720 Recap, 960x720 tour, lighter",
+	config.GIFStandard: "1280x720, fits X",
+	config.GIFSmall:    "960x540, lighter",
+	config.Landscape:   "1920x1080, for X and LinkedIn",
 	config.Portrait:    "1080x1350, for Instagram and LinkedIn",
 	config.Story:       "1080x1920, for stories",
 	config.Square:      "1080x1080",
-	config.Landscape:   "1920x1080, for X and LinkedIn",
 	"dark":             "neutral greys",
 	"black":            "pure black, for OLED screens",
 	"light":            "a white background",
