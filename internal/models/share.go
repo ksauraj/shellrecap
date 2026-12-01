@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/ksauraj/shellrecap/internal/ai"
@@ -31,6 +32,9 @@ type shareState struct {
 	// again is set when the choices changed while images were being
 	// created; they're created again once that run finishes
 	again bool
+	// editing is set while the programs to hide are typed in
+	editing bool
+	input   []rune
 }
 
 // shareDoneMsg carries the images created in the background
@@ -41,11 +45,16 @@ type shareDoneMsg struct {
 
 // shareArgs are the `shellrecap share` arguments for the given choices.
 // Only cached AI slides are used, so nothing is asked of the AI twice.
-func shareArgs(opts ai.Options, s config.Share) []string {
+func shareArgs(opts ai.Options, s config.Share, demo bool) []string {
 	args := []string{"share", "--json", "--cached-ai",
 		"--only", strings.Join(s.Outputs, ","), "--gif-size", s.GIFSize, "--shape", s.Shape, "--theme", s.ImageTheme}
 	if s.NoAI {
 		args = append(args, "--no-ai")
+	}
+	// Always passed, so an empty list overrides the saved one
+	args = append(args, "--hide", strings.Join(s.Hide, ","))
+	if demo {
+		args = append(args, "--demo")
 	}
 	if opts.Provider != "" && opts.Provider != ai.Auto {
 		args = append(args, "--provider", opts.Provider)
@@ -60,12 +69,12 @@ func shareArgs(opts ai.Options, s config.Share) []string {
 // background. It's a separate process because rendering the images
 // switches lipgloss to true color and the image theme, which mustn't
 // happen under the running TUI.
-var runShare = func(opts ai.Options, s config.Share) (share.Files, error) {
+var runShare = func(opts ai.Options, s config.Share, demo bool) (share.Files, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return share.Files{}, err
 	}
-	out, err := exec.Command(exe, shareArgs(opts, s)...).Output()
+	out, err := exec.Command(exe, shareArgs(opts, s, demo)...).Output()
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
 		return share.Files{}, fmt.Errorf("%v: %s", err, exitErr.Stderr)
@@ -102,9 +111,9 @@ func (m *Model) startShare() tea.Cmd {
 	m.share = shareState{open: true, busy: true}
 	m.syncContent()
 	m.viewport.GotoTop()
-	opts, settings := m.aiOpts, m.settings.Share
+	opts, settings, demo := m.aiOpts, m.settings.Share, m.demo
 	return func() tea.Msg {
-		files, err := runShare(opts, settings)
+		files, err := runShare(opts, settings, demo)
 		return shareDoneMsg{files: files, err: err}
 	}
 }
@@ -228,6 +237,7 @@ var shareChoices = []struct {
 	output      string   // set for toggles of an image kind
 	values      []string // set for choices with several values
 	labels      map[string]string
+	hide        bool // the programs to hide, typed in
 }{
 	{label: "Recap GIF", note: "every Recap slide, animated", output: config.RecapGIF},
 	{label: "Tour GIF", note: "every tab, then the Recap", output: config.TourGIF},
@@ -241,6 +251,7 @@ var shareChoices = []struct {
 		config.Landscape: "Landscape", config.Portrait: "Portrait", config.Story: "Story", config.Square: "Square"}},
 	{label: "Image theme", values: config.ImageThemes, labels: map[string]string{
 		"dark": "Dark", "black": "Pitch black", "light": "Light"}},
+	{label: "Hide programs", note: "enter: type the ones to keep out of the images", hide: true},
 }
 
 // choiceNotes describe each value of the choices with several values
@@ -273,6 +284,12 @@ func (m Model) shareOptions() []render.ShareOption {
 	var options []render.ShareOption
 	for i, c := range shareChoices {
 		switch {
+		case c.hide && m.share.editing && m.share.cursor == i:
+			options = append(options, render.ShareOption{Label: c.label, Text: true, Editing: true,
+				Value: string(m.share.input), Note: "separate them with commas"})
+		case c.hide:
+			options = append(options, render.ShareOption{Label: c.label, Text: true,
+				Value: shortList(s.Hide, 28), Note: c.note})
 		case c.output != "":
 			options = append(options, render.ShareOption{Label: c.label, Note: c.note, Toggle: true, On: s.Has(c.output)})
 		case c.values == nil:
@@ -285,11 +302,51 @@ func (m Model) shareOptions() []render.ShareOption {
 	return options
 }
 
+// shortList joins names with commas, cut short to at most width columns
+func shortList(names []string, width int) string {
+	list := strings.Join(names, ", ")
+	if r := []rune(list); len(r) > width {
+		return string(r[:width-1]) + "…"
+	}
+	return list
+}
+
+// handleHideKey handles keys while the programs to hide are typed in
+func (m Model) handleHideKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEsc:
+		m.share.editing, m.share.input = false, nil
+	case tea.KeyEnter:
+		m.share.editing = false
+		m.settings.Share.Hide = config.ParseHide(string(m.share.input))
+		m.share.input = nil
+		if err := saveSettings(m.settings); err != nil {
+			m.logger.Printf("Error saving settings: %v", err)
+		}
+	case tea.KeyBackspace:
+		if n := len(m.share.input); n > 0 {
+			m.share.input = m.share.input[:n-1]
+		}
+	case tea.KeySpace:
+		m.share.input = append(m.share.input, ' ')
+	case tea.KeyRunes:
+		for _, r := range msg.Runes {
+			if unicode.IsPrint(r) && len(m.share.input) < 200 {
+				m.share.input = append(m.share.input, r)
+			}
+		}
+	}
+	m.syncContent()
+	return m, nil
+}
+
 // change toggles the option at cursor, or moves its value by step
 func (m *Model) change(cursor, step int) {
 	s := &m.settings.Share
 	c := shareChoices[cursor]
 	switch {
+	case c.hide:
+		return
 	case c.output != "":
 		if s.Has(c.output) {
 			// Keep at least one image
@@ -356,6 +413,11 @@ func (m Model) handleCustomizeKey(key string) (tea.Model, tea.Cmd) {
 			m.change(m.share.cursor, 1)
 		}
 	case "enter":
+		if m.share.cursor < create && shareChoices[m.share.cursor].hide {
+			m.share.editing = true
+			m.share.input = []rune(strings.Join(m.settings.Share.Hide, ", "))
+			break
+		}
 		if m.share.cursor < create && shareChoices[m.share.cursor].values == nil {
 			m.change(m.share.cursor, 1)
 			break

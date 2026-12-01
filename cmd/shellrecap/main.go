@@ -31,6 +31,7 @@ func main() {
 	flag.StringVar(&cfg.AI.Model, "model", "",
 		"model to use with --provider, e.g. gemini-3.8-flash or openai/gpt-oss-20b")
 	flag.BoolVar(&cfg.NoCache, "no-cache", false, "always ask the AI for fresh slides instead of using cached ones")
+	flag.BoolVar(&cfg.Demo, "demo", false, "show a made-up year instead of your history, to try it out")
 	cfg.Settings = config.Load()
 	themeFlag := flag.String("theme", "", "color theme: auto (matches your terminal), dark, black, light or terminal")
 	version := flag.Bool("version", false, "print the version and exit")

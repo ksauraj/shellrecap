@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // The images sharing can create
@@ -50,6 +51,9 @@ type Share struct {
 	Shape      string   `json:"shape"`
 	ImageTheme string   `json:"image_theme"`
 	NoAI       bool     `json:"no_ai,omitempty"`
+	// Hide are programs kept out of the images, like a work tool you'd
+	// rather not post about
+	Hide []string `json:"hide,omitempty"`
 }
 
 // Has reports whether an image kind is turned on
@@ -107,7 +111,30 @@ func (c Config) normalize() Config {
 	c.Share.GIFSize = oneOf(c.Share.GIFSize, GIFSizes, d.Share.GIFSize)
 	c.Share.Shape = oneOf(c.Share.Shape, Shapes, d.Share.Shape)
 	c.Share.ImageTheme = oneOf(c.Share.ImageTheme, ImageThemes, d.Share.ImageTheme)
+	c.Share.Hide = CleanHide(c.Share.Hide)
 	return c
+}
+
+// CleanHide tidies a list of programs to hide: trimmed, without
+// duplicates (ignoring case) or anything that can't be a program name
+func CleanHide(names []string) []string {
+	seen := make(map[string]bool)
+	var clean []string
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		key := strings.ToLower(name)
+		if name == "" || seen[key] || strings.ContainsAny(name, " \t\n,") || len(name) > 64 {
+			continue
+		}
+		seen[key] = true
+		clean = append(clean, name)
+	}
+	return clean
+}
+
+// ParseHide reads a comma or space separated list of programs to hide
+func ParseHide(list string) []string {
+	return CleanHide(strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }))
 }
 
 // path is the config file: SHELLRECAP_CONFIG_DIR/config.json, or the

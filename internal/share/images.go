@@ -26,6 +26,8 @@ type Recap struct {
 	Data  analyzer.ShellData
 	Stats analyzer.WrappedStats
 	AI    []ai.Section
+	// Demo is set for the made-up year of --demo
+	Demo bool
 }
 
 type size struct{ w, h int }

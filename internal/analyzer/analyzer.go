@@ -13,6 +13,10 @@ type ShellData struct {
 	TimePatterns map[string]int
 	Insights     DetailedInsights
 	ShellConfigs map[string]ShellConfig
+	// KnownPrograms, when set, are the programs that exist, for history
+	// that isn't from this machine, like the demo's. Otherwise PATH is
+	// searched.
+	KnownPrograms map[string]bool
 }
 
 // CommandEntry represents a single command entry in the shell history

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -47,5 +48,15 @@ func TestLoadRepairsBadValues(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "config.json"), []byte(`not json`), 0o644)
 	if got := Load(); got.Theme != "auto" {
 		t.Errorf("a corrupt file loaded as %+v, want the defaults", got)
+	}
+}
+
+func TestHide(t *testing.T) {
+	got := ParseHide(" kubectl, az KUBECTL,,  az\tterraform")
+	if strings.Join(got, ",") != "kubectl,az,terraform" {
+		t.Errorf("ParseHide = %q", got)
+	}
+	if got := CleanHide([]string{"two words", "ok", ""}); strings.Join(got, ",") != "ok" {
+		t.Errorf("CleanHide = %q", got)
 	}
 }

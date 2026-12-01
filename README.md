@@ -302,6 +302,7 @@ shellrecap
 | `--model <model>`     | Model to use with `--provider`, e.g. `openai/gpt-oss-20b`          |
 | `--no-cache`          | Always ask the AI for fresh slides                                 |
 | `--theme <name>`      | Color theme: `auto`, `dark`, `black`, `light` or `terminal`        |
+| `--demo`              | Show a made-up year instead of your history, to try it out         |
 | `--version`           | Print the version                                                  |
 
 ```bash
@@ -310,6 +311,10 @@ shellrecap --provider groq --no-cache
 shellrecap --provider groq --model openai/gpt-oss-20b --no-cache
 shellrecap --provider gemini --model gemini-3.5-flash-lite --no-cache
 ```
+
+No history yet, or want screenshots that show nobody's real commands? `shellrecap --demo` shows a
+made-up developer's year, the same every time, and `shellrecap share --demo` makes images of it
+(named `shellrecap-demo-…`, so they never replace yours). The demo never asks the AI for slides.
 
 ### Navigation Keys
 | Key                       | Action                                         |
@@ -368,9 +373,13 @@ Press `s` in the app, or run `shellrecap share`, and your recap is saved as GIFs
 
 They're saved to a `shellrecap` folder in your Pictures folder and the poster is copied to your
 clipboard. Pick X, Bluesky or LinkedIn in the share menu to open a new post with a caption ready,
-then paste or drag in the image. Nothing is uploaded until you post it yourself. The images show
-program names, subcommands like `git commit` and counts, never full command lines or your alias
-definitions.
+then paste or drag in the image. Nothing is uploaded until you post it yourself.
+
+The images show program names, subcommands like `git commit` and counts, never full command lines
+or your alias definitions. Names that could be private are left out, the same ones that are never
+sent to the AI: your own scripts like `./deploy-acme.sh`, host names and anything that looks like a
+token. They still count toward your totals. To keep a tool out too, like one from work, list it
+under **Hide programs**; AI slides that mention it are left out as well.
 
 Press `c` in the share menu to customize what's created:
 
@@ -381,6 +390,7 @@ Press `c` in the share menu to customize what's created:
 | GIF size      | `standard` (1280x720) or `small` (960x540), both landscape                      |
 | Picture shape | `landscape` (1920x1080, the default), `portrait` (1080x1350), `story` (1080x1920) or `square` (1080x1080) |
 | Image theme   | `dark`, `black` (pitch black) or `light`                                        |
+| Hide programs | Programs to keep out of every image, like `kubectl, az`                         |
 
 Your choices are saved in `~/.config/shellrecap/config.json` on Linux
 (`~/Library/Application Support/shellrecap/config.json` on macOS,
@@ -396,6 +406,8 @@ shellrecap share --out ~/Desktop          # save them somewhere else
 shellrecap share --only recap-gif,poster  # just these: recap-gif, tour-gif, poster, tabs, slides
 shellrecap share --shape story --theme light --gif-size small
 shellrecap share --no-ai                  # leave out the AI-written slides
+shellrecap share --hide kubectl,az        # keep these programs out of the images
+shellrecap share --demo                   # images of the made-up demo year
 ```
 
 ## Development

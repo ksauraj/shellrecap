@@ -41,6 +41,9 @@ type ShareOption struct {
 	Note  string
 	// Toggle options are on or off
 	Toggle, On bool
+	// Text options show their value as it is, and Editing when it's being
+	// typed in
+	Text, Editing bool
 }
 
 // keyStyle highlights the key that picks an action
@@ -119,6 +122,12 @@ func RenderShareOptions(options []ShareOption, cursor int, width int) string {
 				values[i] = lipgloss.NewStyle().Bold(true).Foreground(theme.Sage).Render("[x] on")
 			case o.Toggle:
 				values[i] = theme.Faint.Render("[ ] off")
+			case o.Editing:
+				values[i] = theme.Bold.Render(o.Value) + keyStyle().Render("█")
+			case o.Text && o.Value == "":
+				values[i] = theme.Faint.Render("nothing")
+			case o.Text:
+				values[i] = theme.Bold.Render(o.Value)
 			default:
 				values[i] = keyStyle().Render("‹ ") + theme.Bold.Render(o.Value) + keyStyle().Render(" ›")
 			}

@@ -51,7 +51,7 @@ func fakeShare(t *testing.T, files share.Files, err error) *fakeDesktop {
 	t.Cleanup(func() {
 		runShare, openURL, reveal, copyText, isDesktop, saveSettings = oldRun, oldOpen, oldReveal, oldCopy, oldDesktop, oldSave
 	})
-	runShare = func(_ ai.Options, s config.Share) (share.Files, error) {
+	runShare = func(_ ai.Options, s config.Share, _ bool) (share.Files, error) {
 		f.shares++
 		f.lastShare = s
 		return files, err
@@ -298,10 +298,15 @@ func TestCustomizeKeepsOneImage(t *testing.T) {
 func TestShareArgs(t *testing.T) {
 	s := config.Share{Outputs: []string{config.RecapGIF, config.Poster}, GIFSize: config.GIFSmall, Shape: config.Square,
 		ImageTheme: "light", NoAI: true}
-	got := strings.Join(shareArgs(ai.Options{Provider: ai.Groq}, s), " ")
-	want := "share --json --cached-ai --only recap-gif,poster --gif-size small --shape square --theme light --no-ai --provider groq"
+	got := strings.Join(shareArgs(ai.Options{Provider: ai.Groq}, s, false), " ")
+	want := "share --json --cached-ai --only recap-gif,poster --gif-size small --shape square --theme light --no-ai --hide  --provider groq"
 	if got != want {
 		t.Errorf("shareArgs = %q\nwant      %q", got, want)
+	}
+	s.Hide = []string{"kubectl", "az"}
+	got = strings.Join(shareArgs(ai.Options{}, s, true), " ")
+	if !strings.Contains(got, "--hide kubectl,az --demo") {
+		t.Errorf("shareArgs with programs hidden in the demo = %q", got)
 	}
 }
 
@@ -322,5 +327,59 @@ func TestThemeKey(t *testing.T) {
 	}
 	if view := plain(m.View()); !strings.Contains(view, "Theme: auto, matched to your terminal") {
 		t.Errorf("no confirmation of the theme:\n%s", view)
+	}
+}
+
+func TestHidePrograms(t *testing.T) {
+	fake := fakeShare(t, testFiles, nil)
+	m := pressShare(t, testModel(t, ""))
+	m.settings = config.Defaults()
+	m = press(t, m, "c")
+
+	// The last option, typed in with a q that mustn't quit
+	m.share.cursor = len(shareChoices) - 1
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.share.editing {
+		t.Fatal("enter on Hide programs didn't start typing")
+	}
+	for _, key := range []tea.KeyMsg{
+		{Type: tea.KeyRunes, Runes: []rune("kubectl,")},
+		{Type: tea.KeySpace, Runes: []rune(" ")},
+		{Type: tea.KeyRunes, Runes: []rune("azq")},
+		{Type: tea.KeyBackspace},
+	} {
+		updated, cmd := m.Update(key)
+		m = updated.(Model)
+		if cmd != nil {
+			t.Fatalf("%v while typing returned a command; q must not quit", key)
+		}
+	}
+	if view := plain(m.View()); !strings.Contains(view, "kubectl, az█") {
+		t.Errorf("the programs being typed aren't shown:\n%s", view)
+	}
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.share.editing || strings.Join(m.settings.Share.Hide, ",") != "kubectl,az" {
+		t.Fatalf("hide = %q after enter, editing %v", m.settings.Share.Hide, m.share.editing)
+	}
+	if len(fake.saved) == 0 || strings.Join(fake.saved[len(fake.saved)-1].Share.Hide, ",") != "kubectl,az" {
+		t.Error("the programs to hide weren't saved")
+	}
+	if view := plain(m.View()); !strings.Contains(view, "kubectl, az") {
+		t.Errorf("the hidden programs aren't listed:\n%s", view)
+	}
+
+	// esc throws away what was typed
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(", terraform")})
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	if strings.Join(m.settings.Share.Hide, ",") != "kubectl,az" || m.share.editing {
+		t.Errorf("esc kept %q", m.settings.Share.Hide)
+	}
+}
+
+func TestDemoHasNoAISlides(t *testing.T) {
+	m := testModelWith(t, Config{Demo: true}, "a-gemini-key", "")
+	if cmd := m.loadAISlides(false); cmd != nil || m.aiStatus != aiDisabled {
+		t.Errorf("the demo asked the AI for slides: status %v", m.aiStatus)
 	}
 }

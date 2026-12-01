@@ -517,3 +517,22 @@ func TestSharedOverviewHidesAliases(t *testing.T) {
 		t.Errorf("shared overview is missing the languages card:\n%s", text)
 	}
 }
+
+func TestWithoutHidden(t *testing.T) {
+	sections := []ai.Section{
+		{Title: "Kubectl Whisperer", Description: "pods everywhere"},
+		{Title: "Roast", Description: "so much git", Quotes: []string{"you ran kubectl-ish things"}},
+		{Title: "Forecast", Description: "more Go"},
+	}
+	var titles []string
+	for _, s := range withoutHidden(sections, []string{"kubectl"}) {
+		titles = append(titles, s.Title)
+	}
+	// Any mention counts, even kubectl-ish
+	if strings.Join(titles, ",") != "Forecast" {
+		t.Errorf("kept %q", titles)
+	}
+	if got := withoutHidden(sections, nil); len(got) != 3 {
+		t.Errorf("nothing hidden kept %d slides", len(got))
+	}
+}

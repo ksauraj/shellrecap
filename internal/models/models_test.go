@@ -68,6 +68,7 @@ func testModelWith(t *testing.T, cfg Config, geminiKey, groqKey string) Model {
 	m := Model{
 		aiOpts:      cfg.AI,
 		noCache:     cfg.NoCache,
+		demo:        cfg.Demo,
 		viewport:    viewport.New(80, 26),
 		width:       80,
 		height:      30,

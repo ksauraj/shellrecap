@@ -221,7 +221,7 @@ func ComputeWrapped(data ShellData, year int) WrappedStats {
 	if !stats.AllTime {
 		newPrograms := make(map[string]int)
 		for program, count := range programs {
-			if first, ok := firstSeen[program]; ok && first.Year() == year && count >= 3 && isRealProgram(program) {
+			if first, ok := firstSeen[program]; ok && first.Year() == year && count >= 3 && data.isReal(program) {
 				newPrograms[program] = count
 			}
 		}
@@ -256,6 +256,15 @@ func longestStreak(days map[string]int) int {
 		}
 	}
 	return longest
+}
+
+// isReal reports whether a program exists: one of KnownPrograms when
+// they're set, otherwise one on PATH or built into the shell
+func (data ShellData) isReal(program string) bool {
+	if data.KnownPrograms != nil {
+		return data.KnownPrograms[program]
+	}
+	return isRealProgram(program)
 }
 
 func isRealProgram(program string) bool {
@@ -297,7 +306,7 @@ func findTypos(programs map[string]int, data ShellData) ([]Typo, int) {
 		}
 	}
 	// fish functions behave like commands but aren't in PATH
-	if files, err := os.ReadDir(expandPath("~/.config/fish/functions")); err == nil {
+	if files, err := os.ReadDir(expandPath("~/.config/fish/functions")); err == nil && data.KnownPrograms == nil {
 		for _, f := range files {
 			known[strings.TrimSuffix(f.Name(), ".fish")] = true
 		}
@@ -306,7 +315,7 @@ func findTypos(programs map[string]int, data ShellData) ([]Typo, int) {
 	// Candidates for what was meant: frequently used, real programs
 	var targets []UsageCount
 	for _, p := range TopN(SortedCounts(programs), 60) {
-		if p.Count >= 5 && isRealProgram(p.Name) {
+		if p.Count >= 5 && data.isReal(p.Name) {
 			targets = append(targets, p)
 		}
 	}
@@ -330,7 +339,7 @@ func findTypos(programs map[string]int, data ShellData) ([]Typo, int) {
 				}
 			}
 			// Checked last since it searches PATH
-			if meant == "" || isRealProgram(program) {
+			if meant == "" || data.isReal(program) {
 				continue
 			}
 		}

@@ -67,6 +67,8 @@ type aiWrappedMsg struct {
 type Config struct {
 	AI      ai.Options
 	NoCache bool // always ask for fresh AI slides
+	// Demo shows a made-up year instead of the user's history
+	Demo bool
 	// Settings are the remembered choices: the theme and how to share
 	Settings config.Config
 }
@@ -110,6 +112,7 @@ type Model struct {
 	share               shareState
 	keys                keysState
 	settings            config.Config
+	demo                bool // showing the made-up year of --demo
 	// toast is a short message shown in the footer until toastUntil
 	toast      string
 	toastUntil int
@@ -135,6 +138,7 @@ func InitialModel(cfg Config) Model {
 		aiOpts:      cfg.AI,
 		noCache:     cfg.NoCache,
 		settings:    cfg.Settings,
+		demo:        cfg.Demo,
 	}
 }
 
@@ -166,7 +170,7 @@ func logHint() string {
 
 func (m Model) Init() tea.Cmd {
 	return tea.Batch(
-		loadShellData(),
+		loadShellData(m.demo),
 		tea.EnterAltScreen,
 		// Every view has something moving (the splash, the glare on the
 		// bars or the slide art), so the animation ticks run throughout
@@ -174,11 +178,17 @@ func (m Model) Init() tea.Cmd {
 	)
 }
 
-// loadShellData analyzes the shell history in the background
-func loadShellData() tea.Cmd {
+// loadShellData analyzes the shell history in the background, or makes
+// up a year for the demo
+func loadShellData(demo bool) tea.Cmd {
 	return func() tea.Msg {
 		start := time.Now()
-		data := analyzer.AnalyzeShells()
+		var data tea.Msg
+		if demo {
+			data = analyzer.Demo(start)
+		} else {
+			data = analyzer.AnalyzeShells()
+		}
 		if wait := minSplash - time.Since(start); wait > 0 {
 			time.Sleep(wait)
 		}
@@ -279,6 +289,11 @@ func (m *Model) loadAISlides(force bool) tea.Cmd {
 	summary := m.wrappedStats.Summary()
 	commands := m.wrappedStats.TotalCommands
 	m.aiSections = nil
+	if m.demo {
+		// Slides about a made-up year would be about nobody
+		m.aiStatus = aiDisabled
+		return nil
+	}
 
 	if !force && !m.noCache {
 		// Same order as the requests: Gemini's slides first, then Groq's
@@ -349,9 +364,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
-		// A key being pasted can have a q in it
+		// A key being pasted or programs being typed can have a q in them
 		if m.keys.open && m.keys.editing && msg.String() != "ctrl+c" {
 			return m.handleKeysKey(msg)
+		}
+		if m.share.open && m.share.editing && msg.String() != "ctrl+c" {
+			return m.handleHideKey(msg)
 		}
 		switch msg.String() {
 		case "q", "ctrl+c":
@@ -380,7 +398,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Re-read the history and ask Gemini again, skipping the cache
 			m.loading, m.refreshing, m.loadStart = true, true, m.frame
 			m.aiRequestID++ // ignore any request that is still in flight
-			return m, loadShellData()
+			return m, loadShellData(m.demo)
 		case "tab":
 			m.switchTab(m.activeTab + 1)
 			return m, nil
@@ -509,6 +527,9 @@ func (m Model) slides() []types.Slide {
 		last.Footer = render.Spinner(m.frame) + " AI is writing a few more slides for you..."
 	case aiDisabled:
 		last.Footer = ai.KeyHint(m.aiOpts)
+		if m.demo {
+			last.Footer = "This is a made-up year. Run shellrecap without --demo to see yours."
+		}
 	case aiFailed:
 		// The details go to the log, never on screen
 		last.Footer = "AI slides are unavailable right now. Press r to try again."
@@ -604,7 +625,7 @@ func (m Model) View() string {
 	header := lipgloss.NewStyle().Padding(0, 1).Render(
 		lipgloss.NewStyle().Bold(true).Foreground(theme.Brand.Tone.Color(0.3)).Render(">_") + " " +
 			lipgloss.NewStyle().Bold(true).Foreground(theme.Brand.Color).Render("shellrecap") + " " +
-			theme.Faint.Render(Version))
+			theme.Faint.Render(Version) + m.demoTag())
 
 	// Render tabs
 	tabBar := render.RenderTabs(m.tabs, m.activeTab, m.width)
@@ -616,6 +637,8 @@ func (m Model) View() string {
 		help = "paste your key • enter: save • esc: cancel"
 	case m.keys.open:
 		help = "↑↓: choose • enter: paste a key • o: open the page • d: remove • esc: close • q: quit"
+	case m.share.open && m.share.editing:
+		help = "type the programs to hide, separated by commas • enter: save • esc: cancel"
 	case m.share.open && m.share.customizing:
 		help = "↑↓: choose • space ←→: change • enter: create • esc: back • q: quit"
 	case m.share.open:
@@ -652,6 +675,14 @@ func (m Model) View() string {
 		m.viewport.View(),
 		footer,
 	)
+}
+
+// demoTag marks the header while the demo is on screen
+func (m Model) demoTag() string {
+	if !m.demo {
+		return ""
+	}
+	return " " + lipgloss.NewStyle().Bold(true).Foreground(theme.Base).Background(theme.Brand.Color).Render(" DEMO ")
 }
 
 func maxInt(a, b int) int {

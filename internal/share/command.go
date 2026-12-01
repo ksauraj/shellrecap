@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -99,6 +100,10 @@ func Export(r Recap, dir string, opts config.Share) (Files, error) {
 	prefix := fmt.Sprintf("shellrecap-%d", r.Stats.Year)
 	if r.Stats.AllTime {
 		prefix = "shellrecap"
+	}
+	// So the demo never replaces your own images
+	if r.Demo {
+		prefix = strings.Replace(prefix, "shellrecap", "shellrecap-demo", 1)
 	}
 	file := func(name string) string { return filepath.Join(dir, prefix+"-"+name) }
 
@@ -250,6 +255,9 @@ func Command(args []string) int {
 	provider := flags.String("provider", ai.Auto, "AI provider for new AI slides: auto, gemini or groq")
 	model := flags.String("model", "", "model to use with --provider")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
+	hide := flags.String("hide", strings.Join(saved.Hide, ","),
+		"programs to keep out of the images, separated by commas, like kubectl,az")
+	demo := flags.Bool("demo", false, "share a made-up year instead of your history, to try it out")
 	flags.Usage = func() {
 		fmt.Fprintf(flags.Output(), "Usage: shellrecap share [flags]\n\n"+
 			"Saves your Recap as animated GIFs and pictures, ready to post.\n\nFlags:\n")
@@ -259,7 +267,8 @@ func Command(args []string) int {
 		return 2
 	}
 
-	opts := config.Share{GIFSize: *gifSize, Shape: *shape, ImageTheme: *imageTheme, NoAI: *noAI}
+	opts := config.Share{GIFSize: *gifSize, Shape: *shape, ImageTheme: *imageTheme, NoAI: *noAI,
+		Hide: config.ParseHide(*hide)}
 	for _, o := range strings.Split(*only, ",") {
 		opts.Outputs = append(opts.Outputs, strings.TrimSpace(o))
 	}
@@ -278,14 +287,21 @@ func Command(args []string) int {
 		status = io.Discard
 	}
 	fmt.Fprintln(status, "Creating your share images...")
-	data := analyzer.AnalyzeShells().(analyzer.ShellData)
-	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, analyzer.RecapYear(time.Now()))}
+	var data analyzer.ShellData
+	if *demo {
+		data = analyzer.Demo(time.Now())
+	} else {
+		data = analyzer.AnalyzeShells().(analyzer.ShellData)
+	}
+	data = analyzer.ForSharing(data, opts.Hide)
+	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, analyzer.RecapYear(time.Now())), Demo: *demo}
 	if r.Stats.TotalCommands == 0 {
 		fmt.Fprintln(os.Stderr, "shellrecap share: there's no shell history to share yet")
 		return 1
 	}
-	if !opts.NoAI {
-		r.AI = aiSlides(r.Stats, aiOpts, *cachedAI, status)
+	// The demo's slides would be about nobody, so the AI isn't asked
+	if !opts.NoAI && !*demo {
+		r.AI = withoutHidden(aiSlides(r.Stats, aiOpts, *cachedAI, status), opts.Hide)
 	}
 
 	if *out == "" {
@@ -306,6 +322,27 @@ func Command(args []string) int {
 	}
 	printFiles(os.Stdout, files)
 	return 0
+}
+
+// withoutHidden leaves out the AI slides that mention a hidden program.
+// They were written from the whole history, before anything was hidden.
+func withoutHidden(sections []ai.Section, hide []string) []ai.Section {
+	if len(hide) == 0 {
+		return sections
+	}
+	words := make([]string, len(hide))
+	for i, name := range hide {
+		words[i] = regexp.QuoteMeta(name)
+	}
+	// Strict on purpose: kubectl-ish still says kubectl
+	mentions := regexp.MustCompile(`(?i)(^|[^a-z0-9])(` + strings.Join(words, "|") + `)($|[^a-z0-9])`)
+	var kept []ai.Section
+	for _, s := range sections {
+		if !mentions.MatchString(s.Title + "\n" + s.Description + "\n" + strings.Join(s.Quotes, "\n")) {
+			kept = append(kept, s)
+		}
+	}
+	return kept
 }
 
 // validate checks share options given on the command line
