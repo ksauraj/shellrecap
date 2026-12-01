@@ -53,20 +53,28 @@ func TestForSharing(t *testing.T) {
 	add("kubectl get pods -n acme-prod", 20)
 	add("./deploy-acme.sh --prod", 10)
 	add("ghp_abcdefghijklmnopqrstuvwxyz0123", 1)
+	add("sudo kubectl drain node-1 | tee log", 2)
+	add("make deploy-acme-prod", 30)
 	shared := ForSharing(Analyze(data), []string{"KUBECTL"})
 
 	stats := ComputeWrapped(shared, 2026)
-	if all := ComputeWrapped(Analyze(data), 2026); stats.TotalCommands != 61 || stats.UniqueCommands != all.UniqueCommands {
-		t.Errorf("total = %d, unique = %d, want every command still counted (61, %d)",
-			stats.TotalCommands, stats.UniqueCommands, all.UniqueCommands)
+	all := ComputeWrapped(Analyze(data), 2026)
+	if stats.TotalCommands != 93 || stats.UniqueCommands != all.UniqueCommands ||
+		stats.SudoCommands != all.SudoCommands || stats.PipeCommands != all.PipeCommands || stats.SudoCommands != 2 {
+		t.Errorf("shared stats = %d total, %d unique, %d sudo, %d pipes; want everything still counted like %d, %d, %d, %d",
+			stats.TotalCommands, stats.UniqueCommands, stats.SudoCommands, stats.PipeCommands,
+			all.TotalCommands, all.UniqueCommands, all.SudoCommands, all.PipeCommands)
 	}
 	for _, p := range stats.TopPrograms {
-		if p.Name != "git" {
+		if p.Name != "git" && p.Name != "make" {
 			t.Errorf("%q is listed, but it's hidden or private", p.Name)
 		}
 	}
 	text := strings.Join(shared.Insights.WorkPatterns.CommonWorkflows, " ") + stats.Summary() +
 		strings.Join(shared.Insights.TechnicalProfile.TechStack, " ")
+	for _, idea := range stats.AliasIdeas {
+		text += idea.Command + idea.Alias
+	}
 	for _, leak := range []string{"kubectl", "acme", "deploy", "ghp_"} {
 		if strings.Contains(strings.ToLower(text), leak) {
 			t.Errorf("%q leaked into what's shared: %s", leak, text)

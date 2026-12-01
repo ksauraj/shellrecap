@@ -647,3 +647,30 @@ func TestMain(m *testing.M) {
 	findFFmpeg = func() (string, error) { return "", os.ErrNotExist }
 	os.Exit(m.Run())
 }
+
+// A broken ffmpeg costs the video, never the rest
+func TestExportWithBrokenFFmpeg(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake ffmpeg is a shell script")
+	}
+	path := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\necho 'no encoders here' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := findFFmpeg
+	findFFmpeg = func() (string, error) { return path, nil }
+	t.Cleanup(func() { findFFmpeg = old })
+	opts := config.Defaults().Share
+	opts.Outputs = []string{config.Video, config.Poster}
+	dir := t.TempDir()
+	files, err := Export(testRecap(), dir, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files.Outputs) != 1 || !strings.Contains(files.VideoError, "no encoders here") {
+		t.Errorf("with a broken ffmpeg: %+v, want the poster and why the video failed", files)
+	}
+	if leftovers, _ := filepath.Glob(filepath.Join(dir, ".shellrecap-*")); len(leftovers) > 0 {
+		t.Errorf("left %v behind", leftovers)
+	}
+}

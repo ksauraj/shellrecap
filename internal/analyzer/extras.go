@@ -77,7 +77,7 @@ func suggestAliases(entries []CommandEntry, data ShellData) []AliasIdea {
 	typed := make(map[string]int)
 	for _, e := range entries {
 		sub := Subcommand(e)
-		if sub == "" || !PublicName(e.Program) || !PublicName(sub) {
+		if sub == "" || !PublicName(e.Program) || !PublicName(sub) || ownSubcommands[e.Program] {
 			continue
 		}
 		// Only commands typed with the program first, since an alias
@@ -97,6 +97,10 @@ func suggestAliases(entries []CommandEntry, data ShellData) []AliasIdea {
 		}
 		idea := AliasIdea{Command: c.Name, Count: c.Count}
 		if alias, ok := existing[c.Name]; ok {
+			// An alias of your own is only shown when its name is safe to
+			if !PublicName(alias) {
+				continue
+			}
 			idea.Alias, idea.Existing = alias, true
 		} else {
 			idea.Alias = aliasFor(c.Name, func(name string) bool {

@@ -142,6 +142,9 @@ func (m *Model) shareDone(msg shareDoneMsg) tea.Cmd {
 		m.share.failed = true
 	} else {
 		m.logger.Printf("Saved %d share images to %s", len(msg.files.Outputs), msg.files.Dir)
+		if msg.files.VideoError != "" {
+			m.logger.Printf("Error making the video: %s", msg.files.VideoError)
+		}
 		m.share.files = msg.files
 	}
 	m.syncContent()
@@ -472,8 +475,11 @@ func (m Model) shareMenu() render.ShareMenu {
 		menu.Files = append(menu.Files, render.ShareFile{Name: fmt.Sprintf("+ %d slide pictures", n),
 			Note: "each Recap slide, for carousels"})
 	}
-	if files.NoFFmpeg {
+	switch {
+	case files.NoFFmpeg:
 		menu.Files = append(menu.Files, render.ShareFile{Name: "no video", Note: "install ffmpeg to get the Recap as an MP4 too"})
+	case files.VideoError != "":
+		menu.Files = append(menu.Files, render.ShareFile{Name: "no video", Note: "ffmpeg couldn't make it. " + logHint()})
 	}
 	for _, link := range share.Links(files.Caption) {
 		menu.Links = append(menu.Links, render.ShareKey{Key: link.Key, Name: link.Name})

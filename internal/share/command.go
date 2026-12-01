@@ -40,6 +40,9 @@ type Files struct {
 	// NoFFmpeg is set when the video was asked for but there's no ffmpeg
 	// to make it with
 	NoFFmpeg bool `json:"no_ffmpeg,omitempty"`
+	// VideoError says why ffmpeg couldn't make the video, when it
+	// couldn't; the other images are made all the same
+	VideoError string `json:"video_error,omitempty"`
 }
 
 // First returns the first output of the first kind there is one of
@@ -184,7 +187,7 @@ func Export(r Recap, dir string, opts config.Share) (Files, error) {
 		// Everything else is still worth having
 		files.NoFFmpeg = true
 	case videoErr != nil:
-		return Files{}, fmt.Errorf("writing %s: %w", filepath.Base(video.Path), videoErr)
+		files.VideoError = videoErr.Error()
 	case video != nil:
 		gifs = append(gifs, job{output: *video})
 	}
@@ -462,6 +465,9 @@ func printFiles(w io.Writer, files Files) {
 	}
 	if files.NoFFmpeg {
 		fmt.Fprintln(w, "Install ffmpeg to get the Recap as an MP4 video too.")
+	}
+	if files.VideoError != "" {
+		fmt.Fprintln(w, "The video couldn't be made:", files.VideoError)
 	}
 	if files.Copied {
 		pic, _ := files.First(config.Poster, config.Tabs, config.Slides)
