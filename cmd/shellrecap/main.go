@@ -30,6 +30,8 @@ func main() {
 			os.Exit(share.Command(os.Args[2:]))
 		case "setup":
 			os.Exit(histsetup.Command(os.Args[2:]))
+		case "stats":
+			os.Exit(share.StatsCommand(os.Args[2:]))
 		}
 	}
 
@@ -47,7 +49,8 @@ func main() {
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: shellrecap [flags]\n"+
 			"       shellrecap share [flags]   save your recap as GIFs and pictures to post\n"+
-			"       shellrecap setup [--yes]   start saving when each command ran, for the Recap\n\nFlags:\n")
+			"       shellrecap setup [--yes]   start saving when each command ran, for the Recap\n"+
+			"       shellrecap stats [--json]  print your Recap's numbers\n\nFlags:\n")
 		flag.PrintDefaults()
 		fmt.Fprintf(flag.CommandLine.Output(), "\nEnvironment:\n"+
 			"  GEMINI_API_KEY, GROQ_API_KEY   API keys for the AI slides, or press a in the app to paste them\n"+

@@ -347,6 +347,16 @@ made-up developer's year, the same every time, and `shellrecap share --demo` mak
    how it compares with the year before, the badges you earned, aliases that would save you
    keystrokes, and your persona
 
+### Your numbers as text or JSON
+
+`shellrecap stats` prints your Recap's numbers, and `shellrecap stats --json` prints them as JSON,
+for a dotfiles README, a script or a dashboard. Like the images, they leave out names that could be
+private and any programs you hide. It takes `--year`, `--hide` and `--demo` too.
+
+```bash
+shellrecap stats --json | jq '.top_programs[0]'
+```
+
 ## Themes
 
 shellrecap picks its colors to suit your terminal. Press `t` to try the next theme; your choice is

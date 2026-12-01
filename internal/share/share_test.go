@@ -2,6 +2,7 @@ package share
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -540,5 +541,39 @@ func TestWithoutHidden(t *testing.T) {
 	}
 	if got := withoutHidden(sections, nil); len(got) != 3 {
 		t.Errorf("nothing hidden kept %d slides", len(got))
+	}
+}
+
+func TestStats(t *testing.T) {
+	demo := analyzer.Demo(time.Date(2026, 11, 20, 18, 0, 0, 0, time.Local))
+	s := NewStats(analyzer.ComputeWrapped(analyzer.ForSharing(demo, []string{"kubectl"}), 2026))
+	out, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"year":2026`, `"top_programs":[{"name":"git"`, `"busiest_hour":`, `"badges":[{`,
+		`"alias_ideas":[{"alias":`, `"last_year":{"year":2025`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("stats JSON is missing %s:\n%s", want, out)
+		}
+	}
+	if strings.Contains(string(out), "kubectl") {
+		t.Error("a hidden program is in the stats")
+	}
+
+	// Without times, the time stats are left out rather than zero
+	untimed := NewStats(analyzer.WrappedStats{Year: 2026, AllTime: true, TotalCommands: 5})
+	out, _ = json.Marshal(untimed)
+	if strings.Contains(string(out), "busiest_hour") || strings.Contains(string(out), `"hours"`) ||
+		!strings.Contains(string(out), `"typos":[]`) {
+		t.Errorf("untimed stats JSON = %s", out)
+	}
+
+	var text strings.Builder
+	s.WriteText(&text)
+	for _, want := range []string{"shellrecap 2026", "Top commands", "Persona", "Alias ideas", "alias "} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("stats text is missing %q:\n%s", want, text.String())
+		}
 	}
 }
