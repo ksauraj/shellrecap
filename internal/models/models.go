@@ -2,6 +2,7 @@
 package models
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -21,6 +22,7 @@ import (
 	"github.com/ksauraj/shellrecap/internal/share"
 	"github.com/ksauraj/shellrecap/internal/theme"
 	"github.com/ksauraj/shellrecap/internal/types"
+	updates "github.com/ksauraj/shellrecap/internal/update"
 )
 
 const (
@@ -116,6 +118,8 @@ type Model struct {
 	times               timesState
 	settings            config.Config
 	demo                bool // showing the made-up year of --demo
+	// newVersion is a newer release's version, when there is one
+	newVersion string
 	// toast is a short message shown in the footer until toastUntil
 	toast      string
 	toastUntil int
@@ -181,7 +185,23 @@ func (m Model) Init() tea.Cmd {
 		// Every view has something moving (the splash, the glare on the
 		// bars or the slide art), so the animation ticks run throughout
 		animTick(),
+		checkForUpdate(),
 	)
+}
+
+// updateMsg carries a newer release's version
+type updateMsg struct{ version string }
+
+// checkForUpdate asks, at most once a day, whether there's a newer
+// release, unless SHELLRECAP_NO_UPDATE_CHECK is set
+func checkForUpdate() tea.Cmd {
+	return func() tea.Msg {
+		dir, err := cache.Dir()
+		if err != nil {
+			return nil
+		}
+		return updateMsg{updates.Newer(context.Background(), Version, dir)}
+	}
 }
 
 // loadShellData analyzes the shell history in the background, or makes
@@ -503,6 +523,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			Sections:  result.Sections,
 		}, m.logger)
 
+	case updateMsg:
+		m.newVersion = msg.version
+		return m, nil
+
 	case shareDoneMsg:
 		cmd := m.shareDone(msg)
 		return m, cmd
@@ -641,7 +665,7 @@ func (m Model) View() string {
 	header := lipgloss.NewStyle().Padding(0, 1).Render(
 		lipgloss.NewStyle().Bold(true).Foreground(theme.Brand.Tone.Color(0.3)).Render(">_") + " " +
 			lipgloss.NewStyle().Bold(true).Foreground(theme.Brand.Color).Render("shellrecap") + " " +
-			theme.Faint.Render(Version) + m.demoTag())
+			theme.Faint.Render(Version) + m.demoTag() + m.updateTag())
 
 	// Render tabs
 	tabBar := render.RenderTabs(m.tabs, m.activeTab, m.width)
@@ -693,6 +717,14 @@ func (m Model) View() string {
 		m.viewport.View(),
 		footer,
 	)
+}
+
+// updateTag says in the header when a newer release is out
+func (m Model) updateTag() string {
+	if m.newVersion == "" {
+		return ""
+	}
+	return theme.Faint.Render(" · ") + lipgloss.NewStyle().Foreground(theme.Sage).Render(m.newVersion+" is out")
 }
 
 // demoTag marks the header while the demo is on screen

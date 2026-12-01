@@ -55,7 +55,8 @@ func main() {
 			"  SHELLRECAP_BACKGROUND          your terminal's background, like #300a24, for the auto theme\n"+
 			"  SHELLRECAP_CACHE_DIR           where AI slides are cached\n"+
 			"  SHELLRECAP_SHARE_DIR           where share images are saved\n"+
-			"  SHELLRECAP_CONFIG_DIR          where your theme, share choices and pasted API keys are saved\n")
+			"  SHELLRECAP_CONFIG_DIR          where your theme, share choices and pasted API keys are saved\n"+
+			"  SHELLRECAP_NO_UPDATE_CHECK     set to stop checking GitHub once a day for a new release\n")
 	}
 	flag.Parse()
 

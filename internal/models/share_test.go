@@ -421,3 +421,14 @@ func TestTimesPanel(t *testing.T) {
 		t.Error("esc didn't close the panel")
 	}
 }
+
+func TestUpdateTag(t *testing.T) {
+	m := testModel(t, "")
+	if strings.Contains(plain(m.View()), "is out") {
+		t.Error("an update is announced without one")
+	}
+	m = update(t, m, updateMsg{"v9.0.0"})
+	if !strings.Contains(plain(m.View()), "v9.0.0 is out") {
+		t.Errorf("the newer release isn't shown:\n%s", plain(m.View()))
+	}
+}

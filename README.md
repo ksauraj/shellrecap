@@ -189,6 +189,13 @@ The auto theme follows the classic console's colors, like Windows PowerShell's b
 Terminal doesn't report its background color, so pick a theme with `t` there if dark doesn't suit
 your color scheme. Your choice is remembered.
 
+### Updating
+
+The app's header says when a new release is out. To update, run the install script again, or
+`go install github.com/ksauraj/shellrecap/cmd/shellrecap@latest`. To find out, the app asks GitHub
+for the latest release's version at most once a day; the request carries only shellrecap's own
+version, and nothing is downloaded or run. Set `SHELLRECAP_NO_UPDATE_CHECK=1` to turn it off.
+
 ## Configuration
 
 ### Build from Source
@@ -287,6 +294,7 @@ provider has a backup model for when its preferred one is overloaded. Both work 
 | `SHELLRECAP_CONFIG_DIR` | Where your theme and share choices are saved, defaults to `~/.config/shellrecap` on Linux and `~/Library/Application Support/shellrecap` on macOS |
 | `SHELLRECAP_THEME`     | Color theme, like `--theme`                                      |
 | `SHELLRECAP_BACKGROUND` | Your terminal's background color, like `#300a24`, for the `auto` theme |
+| `SHELLRECAP_NO_UPDATE_CHECK` | Set to anything to stop the app checking for a new release     |
 
 AI slides are cached per year and per model, so the AI isn't called on every launch. Cached
 slides are reused as long as your stats are unchanged, or for up to a week while your command
