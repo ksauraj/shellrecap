@@ -233,7 +233,12 @@ func marqueeArt(pattern string, width int) []string {
 }
 
 var (
-	trophyArt = sparkleArt(
+	badgeArt = sparkleArt(
+		[]string{`   .---.   `, `  ( *** )  `, `   '-v-'   `},
+		[][2]int{{0, 1}, {2, 9}, {-1, 0}, {0, 9}, {2, 1}, {-1, 0}},
+	)
+	compareArt = revealArt(" .  .|\n.|  ||\n||  ||")
+	trophyArt  = sparkleArt(
 		[]string{`  '\_1_/'  `, `    |_|    `, `   [___]   `},
 		[][2]int{{0, 0}, {2, 10}, {-1, 0}, {0, 10}, {2, 0}, {-1, 0}},
 	)

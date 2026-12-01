@@ -308,6 +308,7 @@ shellrecap
 | `--no-cache`          | Always ask the AI for fresh slides                                 |
 | `--theme <name>`      | Color theme: `auto`, `dark`, `black`, `light` or `terminal`        |
 | `--demo`              | Show a made-up year instead of your history, to try it out         |
+| `--year <year>`       | Recap another year, like `--year 2025`                             |
 | `--version`           | Print the version                                                  |
 
 ```bash
@@ -342,7 +343,9 @@ made-up developer's year, the same every time, and `shellrecap share --demo` mak
 2. **Tech Profile**: Technical expertise analysis
 3. **Work Patterns**: Productivity patterns
 4. **Tool Usage**: Developer tools usage
-5. **Recap**: Your year in the terminal: top commands, peak hours, git story, stack, new tools, typos and persona
+5. **Recap**: Your year in the terminal: top commands, peak hours, git story, stack, new tools, typos,
+   how it compares with the year before, the badges you earned, aliases that would save you
+   keystrokes, and your persona
 
 ## Themes
 
@@ -414,6 +417,7 @@ shellrecap share --shape story --theme light --gif-size small
 shellrecap share --no-ai                  # leave out the AI-written slides
 shellrecap share --hide kubectl,az        # keep these programs out of the images
 shellrecap share --demo                   # images of the made-up demo year
+shellrecap share --year 2025              # last year's recap
 ```
 
 ## Development

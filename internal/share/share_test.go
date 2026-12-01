@@ -138,6 +138,12 @@ func TestEveryCharacterCanBeDrawn(t *testing.T) {
 	for _, tab := range tabs {
 		text += tab.render(r, 80, render.Anim{Progress: 1})
 	}
+	// The demo earns badges, aliases and a year to compare with, which
+	// the test recap doesn't
+	demo := analyzer.Demo(time.Date(2026, 11, 20, 18, 0, 0, 0, time.Local))
+	d := Recap{Data: demo, Stats: analyzer.ComputeWrapped(demo, 2026)}
+	text += strings.Join(d.slides(gifSlideCols, render.Anim{Progress: 1}), "\n") +
+		render.RenderPosterWide(d.Stats, d.persona())
 	rend := newRenderer(15)
 	for _, row := range parseANSI(text, foreground) {
 		for _, c := range row {

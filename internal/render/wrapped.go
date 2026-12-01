@@ -245,6 +245,100 @@ func BuildWrappedSlides(s analyzer.WrappedStats, width int, anim Anim) []types.S
 	}
 	slides = append(slides, habits)
 
+	// Year over year
+	if last := s.LastYear; last != nil {
+		change := (s.TotalCommands - last.Commands) * 100 / maxInt(last.Commands, 1)
+		slide := types.Slide{
+			Title: fmt.Sprintf("%d vs %d", s.Year, last.Year),
+			Art:   compareArt,
+		}
+		switch {
+		case change > 0:
+			slide.Headline = fmt.Sprintf("%s%% more commands than %d", n(change), last.Year)
+		case change < 0:
+			slide.Headline = fmt.Sprintf("%s%% fewer commands than %d", n(-change), last.Year)
+		default:
+			slide.Headline = fmt.Sprintf("Exactly as busy as %d", last.Year)
+		}
+		top := ""
+		if len(s.TopPrograms) > 0 {
+			top = s.TopPrograms[0].Name
+		}
+		rows := [][3]string{
+			{"", fmt.Sprint(s.Year), fmt.Sprint(last.Year)},
+			{"commands", n(s.TotalCommands), formatInt(last.Commands)},
+			{"active days", n(s.ActiveDays), formatInt(last.ActiveDays)},
+			{"#1 command", top, last.TopProgram},
+		}
+		widths := [3]int{}
+		for _, r := range rows {
+			for i, cell := range r {
+				widths[i] = maxInt(widths[i], len(cell))
+			}
+		}
+		for i, r := range rows {
+			line := fmt.Sprintf("  %-*s   %*s   %*s", widths[0], r[0], widths[1], r[1], widths[2], r[2])
+			if i == 0 {
+				line = theme.Faint.Render(line)
+			}
+			slide.Lines = append(slide.Lines, line)
+		}
+		switch {
+		case top != "" && last.TopProgram != "" && top != last.TopProgram:
+			slide.Quotes = []string{fmt.Sprintf("%s took the crown from %s.", top, last.TopProgram)}
+		case change >= 20:
+			slide.Quotes = []string{"Same terminal, more mileage."}
+		case change <= -20:
+			slide.Quotes = []string{"Fewer commands, more thinking. Probably."}
+		default:
+			slide.Quotes = []string{"Steady hands on the keyboard."}
+		}
+		slides = append(slides, slide)
+	}
+
+	// Badges
+	if len(s.Badges) > 0 {
+		slide := types.Slide{Title: "Badges You Earned", Art: badgeArt}
+		slide.Headline = fmt.Sprintf("%d badges this year", len(s.Badges))
+		if len(s.Badges) == 1 {
+			slide.Headline = "1 badge this year"
+		}
+		width := 0
+		for _, b := range s.Badges {
+			width = maxInt(width, len(b.Name))
+		}
+		accent := lipgloss.NewStyle().Bold(true).Foreground(tone().Color(0.9))
+		for _, b := range s.Badges {
+			slide.Lines = append(slide.Lines, "  "+accent.Render("♦ "+fmt.Sprintf("%-*s", width, b.Name))+
+				"   "+theme.Dim.Render(b.Why))
+		}
+		slides = append(slides, slide)
+	}
+
+	// Aliases worth making
+	if len(s.AliasIdeas) > 0 {
+		saved := 0
+		for _, idea := range s.AliasIdeas {
+			saved += idea.Saved
+		}
+		slide := types.Slide{
+			Title:    "Keystrokes to Spare",
+			Headline: fmt.Sprintf("Aliases could save you %s keystrokes", n(saved)),
+			Art:      typingArt(s.AliasIdeas[0].Alias),
+		}
+		code := lipgloss.NewStyle().Foreground(tone().Color(0.9))
+		for _, idea := range s.AliasIdeas {
+			line := fmt.Sprintf("alias %s='%s'", idea.Alias, idea.Command)
+			note := fmt.Sprintf("typed out %s×", formatInt(idea.Count))
+			if idea.Existing {
+				note = fmt.Sprintf("you have it, yet typed it out %s×", formatInt(idea.Count))
+			}
+			slide.Lines = append(slide.Lines, "  "+code.Render(line), "    "+theme.Faint.Render(note))
+		}
+		slide.Quotes = []string{"Your fingers will thank you."}
+		slides = append(slides, slide)
+	}
+
 	// Persona
 	label, description := s.Persona()
 	slides = append(slides, types.Slide{

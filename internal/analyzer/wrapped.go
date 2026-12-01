@@ -52,6 +52,13 @@ type WrappedStats struct {
 	TotalTypos     int
 	ClearCommands  int
 	ExitCommands   int
+
+	// LastYear sums up the year before, when there's enough history of it
+	LastYear *YearTotals
+	// AliasIdeas are commands typed out often enough for an alias
+	AliasIdeas []AliasIdea
+	// Badges are what the year earned
+	Badges []Badge
 }
 
 // Typo is a mistyped program name and what was probably meant
@@ -97,6 +104,15 @@ func RecapYear(now time.Time) int {
 		return now.Year() - 1
 	}
 	return now.Year()
+}
+
+// ValidYear checks a year asked for with --year: one that has started,
+// and not before shells kept history
+func ValidYear(year int, now time.Time) error {
+	if year < 1990 || year > now.Year() {
+		return fmt.Errorf("--year must be between 1990 and %d", now.Year())
+	}
+	return nil
 }
 
 // ComputeWrapped computes the year-in-review stats for the given year. When
@@ -229,6 +245,11 @@ func ComputeWrapped(data ShellData, year int) WrappedStats {
 	}
 
 	stats.Typos, stats.TotalTypos = findTypos(programs, data)
+	if !stats.AllTime {
+		stats.LastYear = lastYear(all, year)
+	}
+	stats.AliasIdeas = suggestAliases(entries, data)
+	stats.Badges = badges(stats)
 	return stats
 }
 

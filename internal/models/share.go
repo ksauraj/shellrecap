@@ -43,9 +43,15 @@ type shareDoneMsg struct {
 	err   error
 }
 
+// shareRun is what the share images are made of besides the choices
+type shareRun struct {
+	demo bool // the made-up year of --demo
+	year int  // the year recapped
+}
+
 // shareArgs are the `shellrecap share` arguments for the given choices.
 // Only cached AI slides are used, so nothing is asked of the AI twice.
-func shareArgs(opts ai.Options, s config.Share, demo bool) []string {
+func shareArgs(opts ai.Options, s config.Share, run shareRun) []string {
 	args := []string{"share", "--json", "--cached-ai",
 		"--only", strings.Join(s.Outputs, ","), "--gif-size", s.GIFSize, "--shape", s.Shape, "--theme", s.ImageTheme}
 	if s.NoAI {
@@ -53,8 +59,11 @@ func shareArgs(opts ai.Options, s config.Share, demo bool) []string {
 	}
 	// Always passed, so an empty list overrides the saved one
 	args = append(args, "--hide", strings.Join(s.Hide, ","))
-	if demo {
+	if run.demo {
 		args = append(args, "--demo")
+	}
+	if run.year != 0 {
+		args = append(args, "--year", fmt.Sprint(run.year))
 	}
 	if opts.Provider != "" && opts.Provider != ai.Auto {
 		args = append(args, "--provider", opts.Provider)
@@ -69,12 +78,12 @@ func shareArgs(opts ai.Options, s config.Share, demo bool) []string {
 // background. It's a separate process because rendering the images
 // switches lipgloss to true color and the image theme, which mustn't
 // happen under the running TUI.
-var runShare = func(opts ai.Options, s config.Share, demo bool) (share.Files, error) {
+var runShare = func(opts ai.Options, s config.Share, run shareRun) (share.Files, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return share.Files{}, err
 	}
-	out, err := exec.Command(exe, shareArgs(opts, s, demo)...).Output()
+	out, err := exec.Command(exe, shareArgs(opts, s, run)...).Output()
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
 		return share.Files{}, fmt.Errorf("%v: %s", err, exitErr.Stderr)
@@ -111,9 +120,9 @@ func (m *Model) startShare() tea.Cmd {
 	m.share = shareState{open: true, busy: true}
 	m.syncContent()
 	m.viewport.GotoTop()
-	opts, settings, demo := m.aiOpts, m.settings.Share, m.demo
+	opts, settings, run := m.aiOpts, m.settings.Share, shareRun{demo: m.demo, year: m.wrappedYear}
 	return func() tea.Msg {
-		files, err := runShare(opts, settings, demo)
+		files, err := runShare(opts, settings, run)
 		return shareDoneMsg{files: files, err: err}
 	}
 }

@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/ksauraj/shellrecap/internal/ai"
+	"github.com/ksauraj/shellrecap/internal/analyzer"
 	"github.com/ksauraj/shellrecap/internal/config"
 	"github.com/ksauraj/shellrecap/internal/histsetup"
 	"github.com/ksauraj/shellrecap/internal/models"
@@ -38,6 +40,7 @@ func main() {
 		"model to use with --provider, e.g. gemini-3.8-flash or openai/gpt-oss-20b")
 	flag.BoolVar(&cfg.NoCache, "no-cache", false, "always ask the AI for fresh slides instead of using cached ones")
 	flag.BoolVar(&cfg.Demo, "demo", false, "show a made-up year instead of your history, to try it out")
+	flag.IntVar(&cfg.Year, "year", 0, "the year to recap (default: this year, or last year in January)")
 	cfg.Settings = config.Load()
 	themeFlag := flag.String("theme", "", "color theme: auto (matches your terminal), dark, black, light or terminal")
 	version := flag.Bool("version", false, "print the version and exit")
@@ -60,6 +63,12 @@ func main() {
 	if *version {
 		fmt.Println("shellrecap", models.Version)
 		return
+	}
+	if cfg.Year != 0 {
+		if err := analyzer.ValidYear(cfg.Year, time.Now()); err != nil {
+			fmt.Fprintln(os.Stderr, "shellrecap:", err)
+			os.Exit(2)
+		}
 	}
 	if err := ai.ValidateOptions(cfg.AI); err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap:", err)

@@ -69,6 +69,8 @@ type Config struct {
 	NoCache bool // always ask for fresh AI slides
 	// Demo shows a made-up year instead of the user's history
 	Demo bool
+	// Year is the year to recap, or 0 for the usual one
+	Year int
 	// Settings are the remembered choices: the theme and how to share
 	Settings config.Config
 }
@@ -125,6 +127,9 @@ func InitialModel(cfg Config) Model {
 	tabs := []string{"Overview", "Tech Profile", "Work Patterns", "Tool Usage", "Recap"}
 
 	wrappedYear := analyzer.RecapYear(time.Now())
+	if cfg.Year != 0 {
+		wrappedYear = cfg.Year
+	}
 
 	return Model{
 		viewport:    viewport.New(80, 24-chromeHeight),

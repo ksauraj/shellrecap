@@ -258,6 +258,7 @@ func Command(args []string) int {
 	hide := flags.String("hide", strings.Join(saved.Hide, ","),
 		"programs to keep out of the images, separated by commas, like kubectl,az")
 	demo := flags.Bool("demo", false, "share a made-up year instead of your history, to try it out")
+	year := flags.Int("year", analyzer.RecapYear(time.Now()), "the year to recap")
 	flags.Usage = func() {
 		fmt.Fprintf(flags.Output(), "Usage: shellrecap share [flags]\n\n"+
 			"Saves your Recap as animated GIFs and pictures, ready to post.\n\nFlags:\n")
@@ -273,6 +274,10 @@ func Command(args []string) int {
 		opts.Outputs = append(opts.Outputs, strings.TrimSpace(o))
 	}
 	if err := validate(opts); err != nil {
+		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
+		return 2
+	}
+	if err := analyzer.ValidYear(*year, time.Now()); err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
 		return 2
 	}
@@ -294,7 +299,7 @@ func Command(args []string) int {
 		data = analyzer.AnalyzeShells().(analyzer.ShellData)
 	}
 	data = analyzer.ForSharing(data, opts.Hide)
-	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, analyzer.RecapYear(time.Now())), Demo: *demo}
+	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, *year), Demo: *demo}
 	if r.Stats.TotalCommands == 0 {
 		fmt.Fprintln(os.Stderr, "shellrecap share: there's no shell history to share yet")
 		return 1

@@ -52,7 +52,7 @@ func fakeShare(t *testing.T, files share.Files, err error) *fakeDesktop {
 	t.Cleanup(func() {
 		runShare, openURL, reveal, copyText, isDesktop, saveSettings = oldRun, oldOpen, oldReveal, oldCopy, oldDesktop, oldSave
 	})
-	runShare = func(_ ai.Options, s config.Share, _ bool) (share.Files, error) {
+	runShare = func(_ ai.Options, s config.Share, _ shareRun) (share.Files, error) {
 		f.shares++
 		f.lastShare = s
 		return files, err
@@ -299,14 +299,14 @@ func TestCustomizeKeepsOneImage(t *testing.T) {
 func TestShareArgs(t *testing.T) {
 	s := config.Share{Outputs: []string{config.RecapGIF, config.Poster}, GIFSize: config.GIFSmall, Shape: config.Square,
 		ImageTheme: "light", NoAI: true}
-	got := strings.Join(shareArgs(ai.Options{Provider: ai.Groq}, s, false), " ")
+	got := strings.Join(shareArgs(ai.Options{Provider: ai.Groq}, s, shareRun{}), " ")
 	want := "share --json --cached-ai --only recap-gif,poster --gif-size small --shape square --theme light --no-ai --hide  --provider groq"
 	if got != want {
 		t.Errorf("shareArgs = %q\nwant      %q", got, want)
 	}
 	s.Hide = []string{"kubectl", "az"}
-	got = strings.Join(shareArgs(ai.Options{}, s, true), " ")
-	if !strings.Contains(got, "--hide kubectl,az --demo") {
+	got = strings.Join(shareArgs(ai.Options{}, s, shareRun{demo: true, year: 2025}), " ")
+	if !strings.Contains(got, "--hide kubectl,az --demo --year 2025") {
 		t.Errorf("shareArgs with programs hidden in the demo = %q", got)
 	}
 }

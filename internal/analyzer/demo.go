@@ -46,7 +46,7 @@ var demoTypos = toSet("gti", "claer", "pythoon3")
 func Demo(now time.Time) ShellData {
 	r := rand.New(rand.NewSource(2026))
 	year := RecapYear(now)
-	start := time.Date(year-1, time.October, 1, 0, 0, 0, 0, time.Local)
+	start := time.Date(year-1, time.January, 1, 0, 0, 0, 0, time.Local)
 	end := time.Date(year, time.December, 31, 23, 59, 0, 0, time.Local)
 	if now.Before(end) {
 		end = now
@@ -96,6 +96,10 @@ func Demo(now time.Time) ShellData {
 		}
 		if weekend {
 			count /= 3
+		}
+		// A little quieter the year before, for the comparison
+		if day.Year() < year {
+			count = count * 4 / 5
 		}
 		for i := 0; i < count; i++ {
 			n := r.Intn(total)
