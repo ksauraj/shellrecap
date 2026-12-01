@@ -37,6 +37,8 @@ func (groqProvider) key() string {
 	return key
 }
 
+func (p groqProvider) available() bool { return p.key() != "" }
+
 func (groqProvider) builtInKey() string {
 	return secret.Open(groqAPIKey)
 }

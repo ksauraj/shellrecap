@@ -296,6 +296,22 @@ provider has a backup model for when its preferred one is overloaded. Both work 
 | `SHELLRECAP_BACKGROUND` | Your terminal's background color, like `#300a24`, for the `auto` theme |
 | `SHELLRECAP_NO_UPDATE_CHECK` | Set to anything to stop the app checking for a new release     |
 
+#### Use a local model
+
+To keep even the summary on your machine, run a model locally with [Ollama](https://ollama.com),
+LM Studio, llama.cpp or anything else with an OpenAI-compatible API, and tell shellrecap where it
+is. It's tried before Gemini and Groq, and its first model is used unless you name one:
+
+```bash
+export SHELLRECAP_AI_URL=http://localhost:11434/v1   # Ollama; LM Studio is http://localhost:1234/v1
+export SHELLRECAP_AI_MODEL=llama3.2                  # optional
+shellrecap                                           # or: shellrecap --provider local
+```
+
+`SHELLRECAP_AI_URL` can point at a hosted OpenAI-compatible API too, with its key in
+`SHELLRECAP_AI_KEY`. It has to use `https` unless it's on this machine, so the summary and key never
+cross the network in the clear, and redirects aren't followed, so the key only goes where you said.
+
 AI slides are cached per year and per model, so the AI isn't called on every launch. Cached
 slides are reused as long as your stats are unchanged, or for up to a week while your command
 count stays within 10% of when they were generated. Press `r` to re-read your history and
@@ -311,7 +327,7 @@ shellrecap
 ### Command Line Options
 | Flag                  | Description                                                        |
 |-----------------------|--------------------------------------------------------------------|
-| `--provider <name>`   | `auto` (default: Gemini, falling back to Groq), `gemini` or `groq` |
+| `--provider <name>`   | `auto` (default: a local model if set up, then Gemini, then Groq), `local`, `gemini` or `groq` |
 | `--model <model>`     | Model to use with `--provider`, e.g. `openai/gpt-oss-20b`          |
 | `--no-cache`          | Always ask the AI for fresh slides                                 |
 | `--theme <name>`      | Color theme: `auto`, `dark`, `black`, `light` or `terminal`        |

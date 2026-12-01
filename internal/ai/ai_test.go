@@ -77,6 +77,9 @@ func withKeys(t *testing.T, gemini, groq string) {
 	t.Setenv("GROQ_API_KEY", groq)
 	t.Setenv("GEMINI_MODEL", "")
 	t.Setenv("GROQ_MODEL", "")
+	t.Setenv("SHELLRECAP_AI_URL", "")
+	t.Setenv("SHELLRECAP_AI_MODEL", "")
+	t.Setenv("SHELLRECAP_AI_KEY", "")
 }
 
 func TestGeminiFirst(t *testing.T) {

@@ -52,6 +52,8 @@ func (geminiProvider) key() string {
 	return key
 }
 
+func (p geminiProvider) available() bool { return p.key() != "" }
+
 func (geminiProvider) builtInKey() string {
 	return secret.Open(geminiAPIKey)
 }

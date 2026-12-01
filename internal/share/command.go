@@ -260,7 +260,7 @@ func shareFlags() (*flag.FlagSet, *shareOptions) {
 	f.imageTheme = flags.String("theme", saved.ImageTheme, "image theme: "+strings.Join(config.ImageThemes, ", "))
 	f.noAI = flags.Bool("no-ai", saved.NoAI, "leave out the AI-written slides")
 	f.cachedAI = flags.Bool("cached-ai", false, "only use AI slides that are already cached, never ask the AI")
-	f.provider = flags.String("provider", ai.Auto, "AI provider for new AI slides: auto, gemini or groq")
+	f.provider = flags.String("provider", ai.Auto, "AI provider for new AI slides: auto, local, gemini or groq")
 	f.model = flags.String("model", "", "model to use with --provider")
 	f.asJSON = flags.Bool("json", false, "print the result as JSON")
 	f.hide = flags.String("hide", strings.Join(saved.Hide, ","),

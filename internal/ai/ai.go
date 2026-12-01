@@ -1,7 +1,8 @@
 // internal/ai/ai.go
 
-// Package ai writes the AI slides of the Recap. It tries Gemini first and
-// falls back to Groq, unless a provider is chosen explicitly.
+// Package ai writes the AI slides of the Recap. It tries a local model
+// first when SHELLRECAP_AI_URL is set, then Gemini, then Groq, unless a
+// provider is chosen explicitly.
 package ai
 
 import (
@@ -29,7 +30,7 @@ const (
 
 // Options choose the provider and model, normally from command line flags
 type Options struct {
-	Provider string // Auto (Gemini, then Groq), Gemini or Groq
+	Provider string // Auto (a local model, Gemini, then Groq), Local, Gemini or Groq
 	Model    string // overrides the provider's default model
 }
 
@@ -48,13 +49,12 @@ func (t Target) Name() string {
 	return displayNames[t.Provider]
 }
 
-var displayNames = map[string]string{Gemini: "Gemini", Groq: "Groq"}
+var displayNames = map[string]string{Gemini: "Gemini", Groq: "Groq", Local: "Local"}
 
 type provider interface {
-	// key returns the API key, or "" when none is configured
-	key() string
-	// builtInKey returns the key built into the binary, or ""
-	builtInKey() string
+	// available reports whether the provider can be asked: it has a key,
+	// or doesn't need one
+	available() bool
 	// defaultModels are tried in order: the preferred model first, then a
 	// backup for when it's overloaded or withdrawn
 	defaultModels() []string
@@ -64,6 +64,13 @@ type provider interface {
 var providers = map[string]provider{
 	Gemini: geminiProvider{},
 	Groq:   groqProvider{},
+	Local:  localProvider{},
+}
+
+// builtInKeys return the keys built into release binaries, by provider
+var builtInKeys = map[string]func() string{
+	Gemini: geminiProvider{}.builtInKey,
+	Groq:   groqProvider{}.builtInKey,
 }
 
 // Where an API key came from
@@ -101,8 +108,8 @@ func apiKey(provider string) (key, from string) {
 	if key := strings.TrimSpace(os.Getenv(EnvVar(provider))); key != "" {
 		return key, FromEnv
 	}
-	if p, ok := providers[provider]; ok {
-		if key := p.builtInKey(); key != "" {
+	if builtIn, ok := builtInKeys[provider]; ok {
+		if key := builtIn(); key != "" {
 			return key, FromBuiltIn
 		}
 	}
@@ -123,16 +130,21 @@ var ErrNoAPIKey = errors.New("no AI provider API key configured")
 const requestTimeout = 15 * time.Second
 
 // Targets lists the providers and models to try, in order. A model chosen
-// with --model or GEMINI_MODEL / GROQ_MODEL replaces the provider's defaults.
+// with --model or GEMINI_MODEL / GROQ_MODEL replaces the provider's
+// defaults. A local model is tried first when SHELLRECAP_AI_URL says where
+// it is, since nothing then leaves your machine.
 func Targets(opts Options) []Target {
 	names := []string{Gemini, Groq}
+	if localConfigured() {
+		names = append([]string{Local}, names...)
+	}
 	if opts.Provider != "" && opts.Provider != Auto {
 		names = []string{opts.Provider}
 	}
 	var targets []Target
 	for _, name := range names {
 		models := providers[name].defaultModels()
-		if model := os.Getenv(strings.ToUpper(name) + "_MODEL"); model != "" {
+		if model := os.Getenv(strings.ToUpper(name) + "_MODEL"); model != "" && name != Local {
 			models = []string{model}
 		}
 		if opts.Model != "" {
@@ -145,9 +157,9 @@ func Targets(opts Options) []Target {
 	return targets
 }
 
-// Available reports whether t's provider has an API key
+// Available reports whether t's provider can be asked
 func Available(t Target) bool {
-	return providers[t.Provider].key() != ""
+	return providers[t.Provider].available()
 }
 
 // AnyAvailable reports whether any provider in opts has an API key
@@ -167,6 +179,8 @@ func KeyHint(opts Options) string {
 		return "Press a to add a free Gemini API key and unlock AI-written slides."
 	case Groq:
 		return "Press a to add a free Groq API key and unlock AI-written slides."
+	case Local:
+		return "Start your local model server, or set SHELLRECAP_AI_URL to where it is."
 	}
 	return "Press a to add a free Gemini or Groq API key and unlock AI-written slides."
 }
@@ -175,11 +189,15 @@ func KeyHint(opts Options) string {
 func ValidateOptions(opts Options) error {
 	switch opts.Provider {
 	case "", Auto, Gemini, Groq:
+	case Local:
+		if _, err := checkLocalURL(LocalURL()); err != nil {
+			return err
+		}
 	default:
-		return fmt.Errorf("unknown provider %q (use auto, gemini or groq)", opts.Provider)
+		return fmt.Errorf("unknown provider %q (use auto, local, gemini or groq)", opts.Provider)
 	}
 	if opts.Model != "" && (opts.Provider == "" || opts.Provider == Auto) {
-		return errors.New("--model needs --provider gemini or --provider groq")
+		return errors.New("--model needs --provider local, gemini or groq")
 	}
 	return nil
 }
@@ -204,6 +222,15 @@ func Generate(summary string, opts Options) (Result, error) {
 		}
 		tried = true
 		start := time.Now()
+		if target.Provider == Local && target.Model == "" {
+			// Ask the server's first model, and say which it was
+			model, err := localProvider{}.firstModel()
+			if err != nil {
+				failures = append(failures, fmt.Errorf("%s failed: %w", target.Name(), err))
+				continue
+			}
+			target.Model = model
+		}
 		text, err := providers[target.Provider].generate(target.Model, systemPrompt, "Here are my shell stats:\n\n"+summary)
 		var sections []Section
 		if err == nil {

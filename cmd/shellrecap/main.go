@@ -51,6 +51,9 @@ func main() {
 		fmt.Fprintf(flag.CommandLine.Output(), "\nEnvironment:\n"+
 			"  GEMINI_API_KEY, GROQ_API_KEY   API keys for the AI slides, or press a in the app to paste them\n"+
 			"  GEMINI_MODEL, GROQ_MODEL       default models when --model isn't given\n"+
+			"  SHELLRECAP_AI_URL              a local or OpenAI-compatible API for the AI slides, like http://localhost:11434/v1\n"+
+			"  SHELLRECAP_AI_MODEL            the model to ask there (default: its first)\n"+
+			"  SHELLRECAP_AI_KEY              a key for it, if it needs one\n"+
 			"  SHELLRECAP_THEME               color theme, like --theme\n"+
 			"  SHELLRECAP_BACKGROUND          your terminal's background, like #300a24, for the auto theme\n"+
 			"  SHELLRECAP_CACHE_DIR           where AI slides are cached\n"+
@@ -105,7 +108,7 @@ func main() {
 // appFlags defines the app's flags on fs
 func appFlags(fs *flag.FlagSet, cfg *models.Config) (themeFlag *string, version *bool) {
 	fs.StringVar(&cfg.AI.Provider, "provider", ai.Auto,
-		"AI provider for the Recap slides: auto (Gemini, falling back to Groq), gemini or groq")
+		"AI provider for the Recap slides: auto (a local model if SHELLRECAP_AI_URL is set, then Gemini, then Groq), local, gemini or groq")
 	fs.StringVar(&cfg.AI.Model, "model", "",
 		"model to use with --provider, e.g. gemini-3.8-flash or openai/gpt-oss-20b")
 	fs.BoolVar(&cfg.NoCache, "no-cache", false, "always ask the AI for fresh slides instead of using cached ones")
@@ -120,7 +123,7 @@ func appFlags(fs *flag.FlagSet, cfg *models.Config) (themeFlag *string, version 
 func commands() (completion.Command, []completion.Command) {
 	app := flag.NewFlagSet("shellrecap", flag.ContinueOnError)
 	appFlags(app, &models.Config{})
-	providers := []string{ai.Auto, ai.Gemini, ai.Groq}
+	providers := []string{ai.Auto, ai.Local, ai.Gemini, ai.Groq}
 	root := completion.Command{Flags: app, Values: map[string][]string{"theme": theme.Names, "provider": providers}}
 	subs := []completion.Command{
 		{Name: "share", About: "save your recap as GIFs and pictures", Flags: share.ShareFlags(),
