@@ -448,7 +448,12 @@ your PowerShell history is somewhere unusual, check where PSReadLine keeps it wi
 Run it as `winpty ./shellrecap.exe`, or from Git Bash inside Windows Terminal. The install script
 does this for you.
 
-6. **API Key Issues**
+6. **Where's the log?**
+When something fails, like an AI provider or saving your share images, the details go to
+`shellrecap.log` in the cache folder: `~/.cache/shellrecap` on Linux, `~/Library/Caches/shellrecap`
+on macOS and `%LOCALAPPDATA%\shellrecap` on Windows. Only you can read it.
+
+7. **API Key Issues**
 Press `a` to paste a key and see which key each provider is using. Or set the keys at runtime,
 or build with them:
 ```bash

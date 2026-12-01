@@ -128,7 +128,7 @@ func (m Model) handleKeysKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			setKey(&saved, provider, key)
 			if err := saveKeys(saved); err != nil {
 				m.logger.Printf("Error saving API keys: %v", err)
-				m.keys.message, m.keys.failed = "Couldn't save the key. The details are in shellrecap.log.", true
+				m.keys.message, m.keys.failed = "Couldn't save the key. "+logHint(), true
 				break
 			}
 			applySavedKeys(saved)
@@ -177,7 +177,7 @@ func (m Model) handleKeysKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		setKey(&saved, provider, "")
 		if err := saveKeys(saved); err != nil {
 			m.logger.Printf("Error saving API keys: %v", err)
-			m.keys.message, m.keys.failed = "Couldn't remove the key. The details are in shellrecap.log.", true
+			m.keys.message, m.keys.failed = "Couldn't remove the key. "+logHint(), true
 			break
 		}
 		applySavedKeys(saved)

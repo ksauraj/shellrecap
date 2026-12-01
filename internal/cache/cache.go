@@ -50,6 +50,16 @@ func Dir() (string, error) {
 	return filepath.Join(base, "shellrecap"), nil
 }
 
+// LogPath is where the app logs what went wrong, like an AI provider's
+// error: in the cache folder, never the folder shellrecap was started in
+func LogPath() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "shellrecap.log"), nil
+}
+
 // wrappedPath gives every provider and model its own file, so trying out
 // another model never overwrites the slides of the usual one
 func wrappedPath(year int, target ai.Target) (string, error) {

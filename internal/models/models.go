@@ -3,9 +3,11 @@ package models
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/charmbracelet/bubbles/viewport"
@@ -16,6 +18,7 @@ import (
 	"github.com/ksauraj/shellrecap/internal/cache"
 	"github.com/ksauraj/shellrecap/internal/config"
 	"github.com/ksauraj/shellrecap/internal/render"
+	"github.com/ksauraj/shellrecap/internal/share"
 	"github.com/ksauraj/shellrecap/internal/theme"
 	"github.com/ksauraj/shellrecap/internal/types"
 )
@@ -113,11 +116,7 @@ type Model struct {
 }
 
 func InitialModel(cfg Config) Model {
-	logFile, err := os.OpenFile("shellrecap.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
-	if err != nil {
-		log.Fatal(err)
-	}
-	logger := log.New(logFile, "INFO: ", log.Ldate|log.Ltime|log.Lshortfile)
+	logger := log.New(openLog(), "INFO: ", log.Ldate|log.Ltime|log.Lshortfile)
 
 	tabs := []string{"Overview", "Tech Profile", "Work Patterns", "Tool Usage", "Recap"}
 
@@ -137,6 +136,32 @@ func InitialModel(cfg Config) Model {
 		noCache:     cfg.NoCache,
 		settings:    cfg.Settings,
 	}
+}
+
+// openLog opens the log in the cache folder, readable only by the user.
+// The app runs without a log when it can't be written.
+func openLog() io.Writer {
+	path, err := cache.LogPath()
+	if err != nil {
+		return io.Discard
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return io.Discard
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return io.Discard
+	}
+	return f
+}
+
+// logHint says where the details of a failure are
+func logHint() string {
+	path, err := cache.LogPath()
+	if err != nil {
+		return "Run again from a terminal to see what went wrong."
+	}
+	return "The details are in " + share.HomePath(path) + "."
 }
 
 func (m Model) Init() tea.Cmd {

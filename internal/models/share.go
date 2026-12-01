@@ -372,6 +372,7 @@ func (m Model) shareMenu() render.ShareMenu {
 	menu := render.ShareMenu{
 		Busy:    m.share.busy,
 		Failed:  m.share.failed,
+		LogHint: logHint(),
 		Empty:   m.share.empty,
 		Frame:   m.frame,
 		Dir:     share.HomePath(files.Dir),

@@ -21,6 +21,7 @@ type ShareMenu struct {
 	Desktop bool // links can open a browser
 	Links   []ShareKey
 	Message string // what the last action did
+	LogHint string // where the details of a failure are
 }
 
 // ShareFile is a line in the share menu's list of images
@@ -71,7 +72,7 @@ func RenderShareMenu(menu ShareMenu, width int) string {
 				keyHints([2]string{"c", "customize"}, [2]string{"esc", "close"})}
 		case menu.Failed:
 			return []string{
-				theme.Normal.Render("Couldn't create the images. The details are in shellrecap.log."),
+				theme.Normal.Render("Couldn't create the images. " + menu.LogHint),
 				"", keyHints([2]string{"c", "customize"}, [2]string{"esc", "close"}),
 			}
 		}
