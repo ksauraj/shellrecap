@@ -38,7 +38,7 @@ func TestLoadRepairsBadValues(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SHELLRECAP_CONFIG_DIR", dir)
 	os.WriteFile(filepath.Join(dir, "config.json"),
-		[]byte(`{"theme":"neon","share":{"outputs":["video"],"gif_size":"huge","shape":"circle","image_theme":"plaid"}}`), 0o644)
+		[]byte(`{"theme":"neon","share":{"outputs":["hologram"],"gif_size":"huge","shape":"circle","image_theme":"plaid"}}`), 0o644)
 	got, want := Load(), Defaults()
 	if got.Theme != want.Theme || got.Share.GIFSize != want.Share.GIFSize || got.Share.Shape != want.Share.Shape ||
 		got.Share.ImageTheme != want.Share.ImageTheme || len(got.Share.Outputs) != len(want.Share.Outputs) {

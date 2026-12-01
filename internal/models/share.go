@@ -250,6 +250,7 @@ var shareChoices = []struct {
 }{
 	{label: "Recap GIF", note: "every Recap slide, animated", output: config.RecapGIF},
 	{label: "Tour GIF", note: "every tab, then the Recap", output: config.TourGIF},
+	{label: "Video", note: "the Recap as an MP4, for Instagram; needs ffmpeg", output: config.Video},
 	{label: "Poster", note: "a one-image summary", output: config.Poster},
 	{label: "Tab pictures", note: "Overview, Tech Profile, Work Patterns, Tool Usage", output: config.Tabs},
 	{label: "Slide pictures", note: "each Recap slide, for carousels", output: config.Slides},
@@ -470,6 +471,9 @@ func (m Model) shareMenu() render.ShareMenu {
 	if n := files.Count(config.Slides); n > 0 {
 		menu.Files = append(menu.Files, render.ShareFile{Name: fmt.Sprintf("+ %d slide pictures", n),
 			Note: "each Recap slide, for carousels"})
+	}
+	if files.NoFFmpeg {
+		menu.Files = append(menu.Files, render.ShareFile{Name: "no video", Note: "install ffmpeg to get the Recap as an MP4 too"})
 	}
 	for _, link := range share.Links(files.Caption) {
 		menu.Links = append(menu.Links, render.ShareKey{Key: link.Key, Name: link.Name})

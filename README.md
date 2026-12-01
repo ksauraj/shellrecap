@@ -429,6 +429,7 @@ Press `s` in the app, or run `shellrecap share`, and your recap is saved as GIFs
 |----------------------------------------|------------------------------------------------------|------------------------------|
 | `shellrecap-2026-recap.gif`            | Every Recap slide, animated, under 1 MB              | X, Discord, Reddit, Slack    |
 | `shellrecap-2026-tour.gif`             | Every tab, then the Recap slides, animated           | X, Discord, Reddit, Slack    |
+| `shellrecap-2026-recap.mp4`            | The Recap slides as a 1080p video, with ffmpeg       | Instagram, LinkedIn, TikTok  |
 | `shellrecap-2026-poster.png`           | A one-image summary poster                           | X, LinkedIn, Bluesky         |
 | `shellrecap-2026-overview.png` and the other tabs | A picture of each tab                     | Posts with several pictures  |
 | `shellrecap-2026-slide-01.png` and on  | A picture of each Recap slide (off by default)       | Carousels                    |
@@ -447,7 +448,7 @@ Press `c` in the share menu to customize what's created:
 
 | Option        | Choices                                                                         |
 |---------------|---------------------------------------------------------------------------------|
-| Images        | Any of the Recap GIF, tour GIF, poster, tab pictures and slide pictures         |
+| Images        | Any of the Recap GIF, tour GIF, video, poster, tab pictures and slide pictures  |
 | AI slides     | Include the AI-written slides or leave them out                                 |
 | GIF size      | `standard` (1280x720) or `small` (960x540), both landscape                      |
 | Picture shape | `landscape` (1920x1080, the default), `portrait` (1080x1350), `story` (1080x1920) or `square` (1080x1080) |
@@ -459,13 +460,17 @@ Your choices are saved in `~/.config/shellrecap/config.json` on Linux
 `%APPDATA%\shellrecap\config.json` on Windows) and used by `shellrecap share` too. Set
 `SHELLRECAP_CONFIG_DIR` to keep them somewhere else.
 
+The video needs [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`, `sudo apt install ffmpeg`,
+`winget install ffmpeg`). Without it, everything else is still made and you're told how to get the
+video too.
+
 On Linux, copying to the clipboard needs `wl-copy` (Wayland) or `xclip` (X11). Without them, or
 over SSH, the images are still saved.
 
 ```bash
 shellrecap share                          # save the images and print links to post them
 shellrecap share --out ~/Desktop          # save them somewhere else
-shellrecap share --only recap-gif,poster  # just these: recap-gif, tour-gif, poster, tabs, slides
+shellrecap share --only recap-gif,poster  # just these: recap-gif, tour-gif, video, poster, tabs, slides
 shellrecap share --shape story --theme light --gif-size small
 shellrecap share --no-ai                  # leave out the AI-written slides
 shellrecap share --hide kubectl,az        # keep these programs out of the images

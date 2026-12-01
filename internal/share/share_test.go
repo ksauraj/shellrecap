@@ -458,7 +458,7 @@ func TestValidate(t *testing.T) {
 		t.Errorf("defaults are invalid: %v", err)
 	}
 	for _, bad := range []func(*config.Share){
-		func(s *config.Share) { s.Outputs = []string{"video"} },
+		func(s *config.Share) { s.Outputs = []string{"hologram"} },
 		func(s *config.Share) { s.GIFSize = "huge" },
 		func(s *config.Share) { s.Shape = "circle" },
 		func(s *config.Share) { s.ImageTheme = "terminal" },
@@ -576,4 +576,74 @@ func TestStats(t *testing.T) {
 			t.Errorf("stats text is missing %q:\n%s", want, text.String())
 		}
 	}
+}
+
+// fakeFFmpeg stands in for ffmpeg: it checks it was handed whole frames
+// and writes them out as the "video"
+func fakeFFmpeg(t *testing.T, failX264 bool) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake ffmpeg is a shell script")
+	}
+	dir := t.TempDir()
+	fail := ""
+	if failX264 {
+		fail = "case \"$*\" in *libx264*) echo 'Unknown encoder libx264' >&2; exit 1;; esac\n"
+	}
+	script := "#!/bin/sh\n" + fail + "for out; do :; done\ncat > \"$out\"\n"
+	path := filepath.Join(dir, "ffmpeg")
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := findFFmpeg
+	findFFmpeg = func() (string, error) { return path, nil }
+	t.Cleanup(func() { findFFmpeg = old })
+}
+
+func TestRecapVideo(t *testing.T) {
+	for _, failX264 := range []bool{false, true} {
+		fakeFFmpeg(t, failX264)
+		r := testRecap()
+		path := filepath.Join(t.TempDir(), "recap.mp4")
+		if err := WriteRecapVideo(path, r); err != nil {
+			t.Fatalf("x264 failing %v: %v", failX264, err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frames := r.SlideCount() * videoSlideFrames
+		if want := int64(frames * videoSize.w * videoSize.h * 4); info.Size() != want {
+			t.Errorf("ffmpeg got %d bytes, want %d frames of %dx%d", info.Size(), frames, videoSize.w, videoSize.h)
+		}
+	}
+	args := strings.Join(videoArgs("out.mp4", videoEncoders[0]), " ")
+	for _, want := range []string{"-f rawvideo -pix_fmt rgba -s 1920x1080 -framerate 10 -i -", "-c:v libx264",
+		"-pix_fmt yuv420p -r 30 -movflags +faststart out.mp4"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("ffmpeg args %q are missing %q", args, want)
+		}
+	}
+}
+
+func TestExportWithoutFFmpeg(t *testing.T) {
+	old := findFFmpeg
+	findFFmpeg = func() (string, error) { return "", os.ErrNotExist }
+	t.Cleanup(func() { findFFmpeg = old })
+	opts := config.Defaults().Share
+	opts.Outputs = []string{config.Video, config.Poster}
+	files, err := Export(testRecap(), t.TempDir(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !files.NoFFmpeg || len(files.Outputs) != 1 || files.Outputs[0].Kind != config.Poster {
+		t.Errorf("without ffmpeg: %+v, want the poster and a note", files)
+	}
+}
+
+// The tests never run a real ffmpeg, which would make them slow and
+// different from one machine to the next; the video tests use a stand-in
+func TestMain(m *testing.M) {
+	findFFmpeg = func() (string, error) { return "", os.ErrNotExist }
+	os.Exit(m.Run())
 }

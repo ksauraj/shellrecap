@@ -37,6 +37,9 @@ type Files struct {
 	Caption string   `json:"caption"`
 	// Copied is set when a picture was put on the clipboard
 	Copied bool `json:"copied"`
+	// NoFFmpeg is set when the video was asked for but there's no ffmpeg
+	// to make it with
+	NoFFmpeg bool `json:"no_ffmpeg,omitempty"`
 }
 
 // First returns the first output of the first kind there is one of
@@ -116,6 +119,10 @@ func Export(r Recap, dir string, opts config.Share) (Files, error) {
 		gifs = append(gifs, job{Output{Kind: config.TourGIF, Name: "Tour", Path: file("tour.gif")},
 			func(w io.Writer) error { return WriteTourGIF(w, r, opts.GIFSize) }})
 	}
+	var video *Output
+	if opts.Has(config.Video) {
+		video = &Output{Kind: config.Video, Name: "Video", Path: file("recap.mp4")}
+	}
 	if opts.Has(config.Poster) {
 		pictures = append(pictures, job{Output{Kind: config.Poster, Name: "Poster", Path: file("poster.png")},
 			func(w io.Writer) error { return WritePoster(w, r, opts.Shape) }})
@@ -155,6 +162,15 @@ func Export(r Recap, dir string, opts config.Share) (Files, error) {
 			}
 		}()
 	}
+	// The video is written by ffmpeg, alongside the rest
+	var videoErr error
+	if video != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			videoErr = WriteRecapVideo(video.Path, r)
+		}()
+	}
 	wg.Wait()
 	for _, err := range errs {
 		if err != nil {
@@ -163,6 +179,15 @@ func Export(r Recap, dir string, opts config.Share) (Files, error) {
 	}
 
 	files := Files{Dir: dir, Caption: Caption(r)}
+	switch {
+	case videoErr == ErrNoFFmpeg:
+		// Everything else is still worth having
+		files.NoFFmpeg = true
+	case videoErr != nil:
+		return Files{}, fmt.Errorf("writing %s: %w", filepath.Base(video.Path), videoErr)
+	case video != nil:
+		gifs = append(gifs, job{output: *video})
+	}
 	for _, j := range append(gifs, pictures...) {
 		if info, err := os.Stat(j.output.Path); err == nil {
 			j.output.Bytes = info.Size()
@@ -416,6 +441,8 @@ func Describe(o Output) string {
 		return fmt.Sprintf("animated Recap · %.1f MB · for X, Discord, Reddit", float64(o.Bytes)/1e6)
 	case config.TourGIF:
 		return fmt.Sprintf("animated tour of the app · %.1f MB", float64(o.Bytes)/1e6)
+	case config.Video:
+		return fmt.Sprintf("Recap video · %.1f MB · for Instagram, LinkedIn, TikTok", float64(o.Bytes)/1e6)
 	case config.Poster:
 		return "summary poster · for X, LinkedIn, Bluesky"
 	case config.Tabs:
@@ -426,8 +453,15 @@ func Describe(o Output) string {
 
 func printFiles(w io.Writer, files Files) {
 	fmt.Fprintf(w, "\nSaved %d images to %s\n", len(files.Outputs), HomePath(files.Dir))
+	width := 0
 	for _, o := range files.Outputs {
-		fmt.Fprintf(w, "  %-34s %s\n", filepath.Base(o.Path), Describe(o))
+		width = maxInt(width, len(filepath.Base(o.Path)))
+	}
+	for _, o := range files.Outputs {
+		fmt.Fprintf(w, "  %-*s  %s\n", width, filepath.Base(o.Path), Describe(o))
+	}
+	if files.NoFFmpeg {
+		fmt.Fprintln(w, "Install ffmpeg to get the Recap as an MP4 video too.")
 	}
 	if files.Copied {
 		pic, _ := files.First(config.Poster, config.Tabs, config.Slides)

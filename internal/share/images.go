@@ -250,26 +250,12 @@ func slideTiming(slides int, sz size) (perSlide, reveal int) {
 func WriteRecapGIF(w io.Writer, r Recap, gifSize string) error {
 	useShareStyle()
 	sz := recapGIFSizes[gifSize]
-	recapScene := func(card string) scene {
-		return scene{header: r.brand(), content: card, footer: credit(), center: true}
+	perSlide, reveal := slideTiming(r.SlideCount(), sz)
+	n, frame, err := recapFrames(r, sz, gifSlideCols, perSlide, reveal)
+	if err != nil {
+		return err
 	}
-
-	final := r.slides(gifSlideCols, render.Anim{Progress: 1})
-	if len(final) == 0 {
-		return fmt.Errorf("there are no slides to share")
-	}
-	var scenes []scene
-	for _, card := range final {
-		scenes = append(scenes, recapScene(card))
-	}
-	rend := newRenderer(fitCell(gifSlideCols, tallest(scenes), sz))
-
-	perSlide, reveal := slideTiming(len(final), sz)
-	return encodeGIF(w, perSlide*len(final), func(i int) (*image.RGBA, int) {
-		slide, tick := i/perSlide, i%perSlide
-		card := r.slides(gifSlideCols, render.Anim{Progress: ease(tick, reveal), Frame: i})[slide]
-		return rend.paint(sz, gifSlideCols, recapScene(card)), frameDelay
-	})
+	return encodeGIF(w, n, func(i int) (*image.RGBA, int) { return frame(i), frameDelay })
 }
 
 // appHeader is the app's header and tab bar with one tab active

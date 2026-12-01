@@ -15,13 +15,14 @@ import (
 const (
 	RecapGIF = "recap-gif" // the Recap slides, animated
 	TourGIF  = "tour-gif"  // every tab, then the Recap, animated
+	Video    = "video"     // the Recap slides as an MP4, made with ffmpeg
 	Poster   = "poster"    // a one-image summary
 	Tabs     = "tabs"      // a picture of each dashboard tab
 	Slides   = "slides"    // a picture of each Recap slide
 )
 
 // Outputs lists every image kind, in the order they're offered
-var Outputs = []string{RecapGIF, TourGIF, Poster, Tabs, Slides}
+var Outputs = []string{RecapGIF, TourGIF, Video, Poster, Tabs, Slides}
 
 // GIF sizes
 const (
@@ -77,7 +78,7 @@ func Defaults() Config {
 	return Config{
 		Theme: "auto",
 		Share: Share{
-			Outputs:    []string{RecapGIF, TourGIF, Poster, Tabs},
+			Outputs:    []string{RecapGIF, TourGIF, Video, Poster, Tabs},
 			GIFSize:    GIFStandard,
 			Shape:      Landscape,
 			ImageTheme: "dark",

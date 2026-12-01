@@ -221,7 +221,7 @@ func TestCustomizeShare(t *testing.T) {
 	down := tea.KeyMsg{Type: tea.KeyDown}
 	right := tea.KeyMsg{Type: tea.KeyRight}
 	space := tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
-	for _, key := range []tea.KeyMsg{down, down, down, down, space, down, down, down, right, down, right} {
+	for _, key := range []tea.KeyMsg{down, down, down, down, down, space, down, down, down, right, down, right} {
 		m = update(t, m, key)
 	}
 	s := m.settings.Share
@@ -261,7 +261,7 @@ func TestCustomizeWhileBusy(t *testing.T) {
 	if !m.share.customizing {
 		t.Fatal("c didn't open the customize panel while creating the images")
 	}
-	m.share.cursor = 6 // GIF size
+	m.share.cursor = choiceIndex(t, "GIF size")
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyRight})
 	m.share.cursor = len(shareChoices)
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -431,4 +431,16 @@ func TestUpdateTag(t *testing.T) {
 	if !strings.Contains(plain(m.View()), "v9.0.0 is out") {
 		t.Errorf("the newer release isn't shown:\n%s", plain(m.View()))
 	}
+}
+
+// choiceIndex is where an option is in the customize panel
+func choiceIndex(t *testing.T, label string) int {
+	t.Helper()
+	for i, c := range shareChoices {
+		if c.label == label {
+			return i
+		}
+	}
+	t.Fatalf("no %q option", label)
+	return 0
 }
