@@ -347,6 +347,18 @@ made-up developer's year, the same every time, and `shellrecap share --demo` mak
    how it compares with the year before, the badges you earned, aliases that would save you
    keystrokes, and your persona
 
+### Tab completion
+
+`shellrecap completion` prints completions for your shell, made from shellrecap's own flags. Add
+the line for your shell to its startup file:
+
+```bash
+source <(shellrecap completion bash)                               # ~/.bashrc
+source <(shellrecap completion zsh)                                # ~/.zshrc
+shellrecap completion fish | source                                # ~/.config/fish/config.fish
+shellrecap completion powershell | Out-String | Invoke-Expression  # $PROFILE
+```
+
 ### Your numbers as text or JSON
 
 `shellrecap stats` prints your Recap's numbers, and `shellrecap stats --json` prints them as JSON,

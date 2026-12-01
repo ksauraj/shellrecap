@@ -18,15 +18,7 @@ import (
 // Command runs `shellrecap setup` and returns its exit code: it shows what
 // would be added to which file and asks before adding it
 func Command(args []string) int {
-	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
-	yes := flags.Bool("yes", false, "add the lines without asking")
-	flags.Usage = func() {
-		fmt.Fprintf(flags.Output(), "Usage: shellrecap setup [--yes]\n\n"+
-			"Turns on saving the time of each command in the shells whose history doesn't,\n"+
-			"and keeps a year of history, by adding a few marked lines to their startup files.\n"+
-			"It shows the lines and asks first.\n\nFlags:\n")
-		flags.PrintDefaults()
-	}
+	flags, yes := setupFlags()
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -36,6 +28,25 @@ func Command(args []string) int {
 	changes := Plan(ThisSystem(runtime.GOOS), stats.UntimedShells)
 	interactive := isatty.IsTerminal(os.Stdin.Fd()) || isatty.IsCygwinTerminal(os.Stdin.Fd())
 	return run(os.Stdout, os.Stdin, changes, *yes, interactive)
+}
+
+// Flags are the flags of `shellrecap setup`, for completions
+func Flags() *flag.FlagSet {
+	flags, _ := setupFlags()
+	return flags
+}
+
+func setupFlags() (*flag.FlagSet, *bool) {
+	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
+	yes := flags.Bool("yes", false, "add the lines without asking")
+	flags.Usage = func() {
+		fmt.Fprintf(flags.Output(), "Usage: shellrecap setup [--yes]\n\n"+
+			"Turns on saving the time of each command in the shells whose history doesn't,\n"+
+			"and keeps a year of history, by adding a few marked lines to their startup files.\n"+
+			"It shows the lines and asks first.\n\nFlags:\n")
+		flags.PrintDefaults()
+	}
+	return flags, yes
 }
 
 func run(out io.Writer, in io.Reader, changes []Change, yes, interactive bool) int {

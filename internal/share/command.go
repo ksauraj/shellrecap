@@ -239,80 +239,101 @@ func aiSlides(stats analyzer.WrappedStats, opts ai.Options, cachedOnly bool, sta
 	return result.Sections
 }
 
-// Command runs `shellrecap share` and returns its exit code. Its defaults
-// are the choices saved from the app's customize panel.
-func Command(args []string) int {
+// shareOptions are the flags of `shellrecap share`
+type shareOptions struct {
+	out, only, gifSize, shape, imageTheme, provider, model, hide *string
+	noAI, cachedAI, asJSON, demo                                 *bool
+	year                                                         *int
+}
+
+// shareFlags defines the flags of `shellrecap share`, defaulting to the
+// choices saved from the app's customize panel
+func shareFlags() (*flag.FlagSet, *shareOptions) {
 	saved := config.Load().Share
 	flags := flag.NewFlagSet("share", flag.ContinueOnError)
-	out := flags.String("out", "", "folder to save the images in (default: a shellrecap folder in Pictures)")
-	only := flags.String("only", strings.Join(saved.Outputs, ","),
+	f := &shareOptions{}
+	f.out = flags.String("out", "", "folder to save the images in (default: a shellrecap folder in Pictures)")
+	f.only = flags.String("only", strings.Join(saved.Outputs, ","),
 		"images to create, any of: "+strings.Join(config.Outputs, ", "))
-	gifSize := flags.String("gif-size", saved.GIFSize, "GIF size: "+strings.Join(config.GIFSizes, " or "))
-	shape := flags.String("shape", saved.Shape, "picture shape: "+strings.Join(config.Shapes, ", "))
-	imageTheme := flags.String("theme", saved.ImageTheme, "image theme: "+strings.Join(config.ImageThemes, ", "))
-	noAI := flags.Bool("no-ai", saved.NoAI, "leave out the AI-written slides")
-	cachedAI := flags.Bool("cached-ai", false, "only use AI slides that are already cached, never ask the AI")
-	provider := flags.String("provider", ai.Auto, "AI provider for new AI slides: auto, gemini or groq")
-	model := flags.String("model", "", "model to use with --provider")
-	asJSON := flags.Bool("json", false, "print the result as JSON")
-	hide := flags.String("hide", strings.Join(saved.Hide, ","),
+	f.gifSize = flags.String("gif-size", saved.GIFSize, "GIF size: "+strings.Join(config.GIFSizes, " or "))
+	f.shape = flags.String("shape", saved.Shape, "picture shape: "+strings.Join(config.Shapes, ", "))
+	f.imageTheme = flags.String("theme", saved.ImageTheme, "image theme: "+strings.Join(config.ImageThemes, ", "))
+	f.noAI = flags.Bool("no-ai", saved.NoAI, "leave out the AI-written slides")
+	f.cachedAI = flags.Bool("cached-ai", false, "only use AI slides that are already cached, never ask the AI")
+	f.provider = flags.String("provider", ai.Auto, "AI provider for new AI slides: auto, gemini or groq")
+	f.model = flags.String("model", "", "model to use with --provider")
+	f.asJSON = flags.Bool("json", false, "print the result as JSON")
+	f.hide = flags.String("hide", strings.Join(saved.Hide, ","),
 		"programs to keep out of the images, separated by commas, like kubectl,az")
-	demo := flags.Bool("demo", false, "share a made-up year instead of your history, to try it out")
-	year := flags.Int("year", analyzer.RecapYear(time.Now()), "the year to recap")
+	f.demo = flags.Bool("demo", false, "share a made-up year instead of your history, to try it out")
+	f.year = flags.Int("year", analyzer.RecapYear(time.Now()), "the year to recap")
 	flags.Usage = func() {
 		fmt.Fprintf(flags.Output(), "Usage: shellrecap share [flags]\n\n"+
 			"Saves your Recap as animated GIFs and pictures, ready to post.\n\nFlags:\n")
 		flags.PrintDefaults()
 	}
+	return flags, f
+}
+
+// ShareFlags are the flags of `shellrecap share`, for completions
+func ShareFlags() *flag.FlagSet {
+	flags, _ := shareFlags()
+	return flags
+}
+
+// Command runs `shellrecap share` and returns its exit code. Its defaults
+// are the choices saved from the app's customize panel.
+func Command(args []string) int {
+	flags, f := shareFlags()
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
 
-	opts := config.Share{GIFSize: *gifSize, Shape: *shape, ImageTheme: *imageTheme, NoAI: *noAI,
-		Hide: config.ParseHide(*hide)}
-	for _, o := range strings.Split(*only, ",") {
+	opts := config.Share{GIFSize: *f.gifSize, Shape: *f.shape, ImageTheme: *f.imageTheme, NoAI: *f.noAI,
+		Hide: config.ParseHide(*f.hide)}
+	for _, o := range strings.Split(*f.only, ",") {
 		opts.Outputs = append(opts.Outputs, strings.TrimSpace(o))
 	}
 	if err := validate(opts); err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
 		return 2
 	}
-	if err := analyzer.ValidYear(*year, time.Now()); err != nil {
+	if err := analyzer.ValidYear(*f.year, time.Now()); err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
 		return 2
 	}
-	aiOpts := ai.Options{Provider: *provider, Model: *model}
+	aiOpts := ai.Options{Provider: *f.provider, Model: *f.model}
 	if err := ai.ValidateOptions(aiOpts); err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
 		return 2
 	}
 
 	status := io.Writer(os.Stdout)
-	if *asJSON {
+	if *f.asJSON {
 		status = io.Discard
 	}
 	fmt.Fprintln(status, "Creating your share images...")
 	var data analyzer.ShellData
-	if *demo {
+	if *f.demo {
 		data = analyzer.Demo(time.Now())
 	} else {
 		data = analyzer.AnalyzeShells().(analyzer.ShellData)
 	}
 	data = analyzer.ForSharing(data, opts.Hide)
-	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, *year), Demo: *demo}
+	r := Recap{Data: data, Stats: analyzer.ComputeWrapped(data, *f.year), Demo: *f.demo}
 	if r.Stats.TotalCommands == 0 {
 		fmt.Fprintln(os.Stderr, "shellrecap share: there's no shell history to share yet")
 		return 1
 	}
 	// The demo's slides would be about nobody, so the AI isn't asked
-	if !opts.NoAI && !*demo {
-		r.AI = withoutHidden(aiSlides(r.Stats, aiOpts, *cachedAI, status), opts.Hide)
+	if !opts.NoAI && !*f.demo {
+		r.AI = withoutHidden(aiSlides(r.Stats, aiOpts, *f.cachedAI, status), opts.Hide)
 	}
 
-	if *out == "" {
-		*out = DefaultDir()
+	if *f.out == "" {
+		*f.out = DefaultDir()
 	}
-	files, err := Export(r, *out, opts)
+	files, err := Export(r, *f.out, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "shellrecap share:", err)
 		return 1
@@ -321,7 +342,7 @@ func Command(args []string) int {
 		files.Copied = true
 	}
 
-	if *asJSON {
+	if *f.asJSON {
 		json.NewEncoder(os.Stdout).Encode(files)
 		return 0
 	}
