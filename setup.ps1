@@ -51,7 +51,12 @@
             if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
         }
         catch {
-            # Releases before checksums were published
+            $status = 0
+            if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+            if ($status -ne 404) {
+                throw "Couldn't download the release's checksums to check the binary with, so it wasn't installed. Try again."
+            }
+            # Releases from before checksums were published
             Write-Warning "This release has no checksums, so the download couldn't be checked."
         }
         if ($sums) {
@@ -78,7 +83,8 @@
     if (-not $onPath) {
         Write-Host ""
         Write-Host "$folder isn't on your PATH yet. To run shellrecap from anywhere, run this once:"
-        Write-Host "  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';$folder', 'User')"
+        $quoted = $folder -replace "'", "''"
+        Write-Host "  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';$quoted', 'User')"
         Write-Host "then open a new terminal."
     }
 
