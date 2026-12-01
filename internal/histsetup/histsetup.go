@@ -57,17 +57,30 @@ type setting struct {
 	present *regexp.Regexp
 }
 
+// assigns matches a line setting a variable, however it's declared
+func assigns(name string) *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^\s*((export|declare|typeset|readonly|local|integer)\s+(-\w+\s+)*)?` + name + `=`)
+}
+
+// The sizes only ever go up: they're raised to historySize when they're
+// lower, and left alone when they're larger or unlimited, wherever else
+// they were set. Lowering one would cut the history file short and lose
+// the oldest commands for good.
 var (
 	bashSettings = []setting{
-		{"export HISTTIMEFORMAT='%F %T '", regexp.MustCompile(`(?m)^\s*(export\s+)?HISTTIMEFORMAT=`)},
-		{"HISTSIZE=" + historySize, regexp.MustCompile(`(?m)^\s*(export\s+)?HISTSIZE=`)},
-		{"HISTFILESIZE=" + historySize, regexp.MustCompile(`(?m)^\s*(export\s+)?HISTFILESIZE=`)},
+		{"export HISTTIMEFORMAT='%F %T '", assigns("HISTTIMEFORMAT")},
+		// Negative or non-numeric sizes mean unlimited to bash, and fail
+		// the test, so they're kept
+		{`[ "${HISTSIZE:-0}" -ge 0 ] 2>/dev/null && [ "${HISTSIZE:-0}" -lt ` + historySize + ` ] && HISTSIZE=` + historySize,
+			assigns("HISTSIZE")},
+		{`[ "${HISTFILESIZE:-0}" -ge 0 ] 2>/dev/null && [ "${HISTFILESIZE:-0}" -lt ` + historySize + ` ] && HISTFILESIZE=` + historySize,
+			assigns("HISTFILESIZE")},
 	}
 	// zsh ignores case and underscores in option names
 	zshSettings = []setting{
 		{"setopt EXTENDED_HISTORY", regexp.MustCompile(`(?im)^\s*setopt\s.*\bextended_?history\b`)},
-		{"HISTSIZE=" + historySize, regexp.MustCompile(`(?m)^\s*(export\s+|typeset\s+(-\w+\s+)*)?HISTSIZE=`)},
-		{"SAVEHIST=" + historySize, regexp.MustCompile(`(?m)^\s*(export\s+|typeset\s+(-\w+\s+)*)?SAVEHIST=`)},
+		{"(( HISTSIZE < " + historySize + " )) && HISTSIZE=" + historySize, assigns("HISTSIZE")},
+		{"(( SAVEHIST < " + historySize + " )) && SAVEHIST=" + historySize, assigns("SAVEHIST")},
 	}
 )
 
@@ -79,11 +92,19 @@ func Plan(sys System, shells []string) []Change {
 	for _, shell := range shells {
 		switch shell {
 		case "bash":
-			// Terminal on macOS starts login shells, which read
-			// .bash_profile; elsewhere terminals read .bashrc
+			// Terminal on macOS starts login shells, which read only the
+			// first of .bash_profile, .bash_login and .profile: creating
+			// .bash_profile next to a .profile would hide the .profile.
+			// Elsewhere terminals read .bashrc.
 			file := filepath.Join(sys.Home, ".bashrc")
 			if sys.GOOS == "darwin" {
 				file = filepath.Join(sys.Home, ".bash_profile")
+				for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
+					if _, err := os.Stat(filepath.Join(sys.Home, name)); err == nil {
+						file = filepath.Join(sys.Home, name)
+						break
+					}
+				}
 			}
 			changes = append(changes, plan(shell, file, bashSettings))
 		case "zsh":

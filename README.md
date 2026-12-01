@@ -133,8 +133,10 @@ shellrecap setup
 ```
 
 It shows the lines it would add to which file, `~/.zshrc` or `~/.bashrc` (`~/.bash_profile` on
-macOS), and only adds them once you say yes. It only adds what's missing, never changes anything
-else, and marks the lines `# Added by shellrecap`. To do it yourself:
+macOS, or the `.bash_login` or `.profile` you already have), and only adds them once you say yes.
+It only adds what's missing, never changes anything else, and marks the lines `# Added by
+shellrecap`. The history sizes are only ever raised: a larger or unlimited size you set anywhere is
+kept, since lowering one would cut off your oldest history. To do it yourself:
 
 ```bash
 # bash: add to ~/.bashrc

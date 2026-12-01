@@ -2,6 +2,7 @@ package histsetup
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -42,7 +43,7 @@ func TestPlanAddsOnlyWhatsMissing(t *testing.T) {
 	}
 	zsh := changes[0]
 	if zsh.File != filepath.Join(sys.Home, ".zshrc") ||
-		!reflect.DeepEqual(zsh.Lines, []string{"setopt EXTENDED_HISTORY", "SAVEHIST=50000"}) {
+		!reflect.DeepEqual(zsh.Lines, []string{"setopt EXTENDED_HISTORY", "(( SAVEHIST < 50000 )) && SAVEHIST=50000"}) {
 		t.Errorf("zsh change = %+v", zsh)
 	}
 	if bash := changes[1]; bash.File != filepath.Join(sys.Home, ".bash_profile") || len(bash.Lines) != 3 {
@@ -62,7 +63,8 @@ func TestPlanFollowsZDOTDIR(t *testing.T) {
 	write(t, filepath.Join(sys.Home, ".config", "zsh", ".zshrc"), "setopt extendedhistory share_history\n")
 	zsh := Plan(sys, []string{"zsh"})[0]
 	if zsh.File != filepath.Join(sys.Home, ".config", "zsh", ".zshrc") ||
-		!reflect.DeepEqual(zsh.Lines, []string{"HISTSIZE=50000", "SAVEHIST=50000"}) {
+		!reflect.DeepEqual(zsh.Lines, []string{"(( HISTSIZE < 50000 )) && HISTSIZE=50000",
+			"(( SAVEHIST < 50000 )) && SAVEHIST=50000"}) {
 		t.Errorf("zsh with ZDOTDIR = %+v", zsh)
 	}
 }
@@ -80,7 +82,7 @@ func TestApplyAppendsOnce(t *testing.T) {
 	}
 	got := read(t, rc)
 	want := "alias ll='ls -l'\n\n" + Marker + ": save when each command ran, for the yearly Recap\n" +
-		"export HISTTIMEFORMAT='%F %T '\nHISTSIZE=50000\nHISTFILESIZE=50000\n"
+		"export HISTTIMEFORMAT='%F %T '\n" + bashSettings[1].line + "\n" + bashSettings[2].line + "\n"
 	if got != want {
 		t.Errorf(".bashrc =\n%s\nwant\n%s", got, want)
 	}
@@ -122,5 +124,48 @@ func TestRunAsksFirst(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "add to "+rc) || !strings.Contains(out.String(), "HISTTIMEFORMAT") {
 		t.Errorf("the lines weren't shown first:\n%s", out.String())
+	}
+}
+
+// On macOS, an existing .profile gets the lines rather than a new
+// .bash_profile, which would stop bash reading the .profile
+func TestPlanKeepsMacProfile(t *testing.T) {
+	sys := system(t, "darwin", nil)
+	write(t, filepath.Join(sys.Home, ".profile"), "export PATH=/opt/homebrew/bin:$PATH\n")
+	if bash := Plan(sys, []string{"bash"})[0]; bash.File != filepath.Join(sys.Home, ".profile") {
+		t.Errorf("bash on macOS with a .profile = %+v", bash)
+	}
+}
+
+// The sizes are only ever raised: unlimited, larger or set elsewhere,
+// they're kept
+func TestSizesOnlyGoUp(t *testing.T) {
+	cases := []struct{ shell, before, print, want string }{
+		{"bash", "", "$HISTSIZE $HISTFILESIZE", "50000 50000"},
+		{"bash", "HISTSIZE=100; HISTFILESIZE=-1", "$HISTSIZE $HISTFILESIZE", "50000 -1"},
+		{"bash", "HISTSIZE=1000000; HISTFILESIZE=unlimited", "$HISTSIZE $HISTFILESIZE", "1000000 unlimited"},
+		{"zsh", "HISTSIZE=1000; SAVEHIST=1000", "$HISTSIZE $SAVEHIST", "50000 50000"},
+		{"zsh", "HISTSIZE=999999999; SAVEHIST=999999999", "$HISTSIZE $SAVEHIST", "999999999 999999999"},
+	}
+	for _, c := range cases {
+		if _, err := exec.LookPath(c.shell); err != nil {
+			continue
+		}
+		settings := bashSettings
+		if c.shell == "zsh" {
+			settings = zshSettings
+		}
+		var lines []string
+		for _, st := range settings[1:] {
+			lines = append(lines, st.line)
+		}
+		script := c.before + "\n" + strings.Join(lines, "\n") + "\necho " + c.print + "\n"
+		out, err := exec.Command(c.shell, "-f", "-c", script).CombinedOutput()
+		if c.shell == "bash" {
+			out, err = exec.Command(c.shell, "--norc", "--noprofile", "-c", script).CombinedOutput()
+		}
+		if got := strings.TrimSpace(string(out)); err != nil || got != c.want {
+			t.Errorf("%s after %q: %q (%v), want %q", c.shell, c.before, got, err, c.want)
+		}
 	}
 }
