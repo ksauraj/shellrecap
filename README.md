@@ -53,8 +53,8 @@ Download the latest release for your platform:
 
 #### Linux/macOS (One-line installer)
 
-Downloads the right binary for your system into the current directory and starts it. It works in
-WSL and in Git Bash on Windows too.
+Installs the right binary for your system into `~/.local/bin` and starts it. It works in WSL and
+in Git Bash on Windows too, where it installs into `~/bin`.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ksauraj/shellrecap/master/setup.sh | bash
@@ -62,8 +62,8 @@ curl -fsSL https://raw.githubusercontent.com/ksauraj/shellrecap/master/setup.sh 
 
 #### Windows (PowerShell)
 
-Downloads `shellrecap.exe` into the current folder and starts it. Works in Windows PowerShell and
-PowerShell 7.
+Installs `shellrecap.exe` into `%LOCALAPPDATA%\Programs\shellrecap` and starts it. Works in
+Windows PowerShell and PowerShell 7.
 
 ```powershell
 irm https://raw.githubusercontent.com/ksauraj/shellrecap/master/setup.ps1 | iex
@@ -73,6 +73,11 @@ irm https://raw.githubusercontent.com/ksauraj/shellrecap/master/setup.ps1 | iex
 ```bash
 wget -qO - https://raw.githubusercontent.com/ksauraj/shellrecap/master/setup.sh | bash
 ```
+
+Both scripts check the download against the release's `checksums.txt` before installing it, and
+refuse to install a binary that doesn't match. If the folder isn't on your `PATH` yet, they print
+the line to add, rather than changing your shell's files. Set `SHELLRECAP_INSTALL_DIR` to install
+somewhere else, or `SHELLRECAP_NO_RUN=1` to install without starting it.
 
 ### Go Install
 
@@ -90,6 +95,13 @@ chmod +x shellrecap-*
 
 # Windows PowerShell
 Invoke-WebRequest -Uri "https://github.com/ksauraj/shellrecap/releases/latest/download/shellrecap-windows-amd64.exe" -OutFile "shellrecap.exe"
+```
+
+Every release has a `checksums.txt` with the SHA-256 of each binary. To check a download yourself:
+
+```bash
+curl -fsSLO https://github.com/ksauraj/shellrecap/releases/latest/download/checksums.txt
+sha256sum --ignore-missing -c checksums.txt   # shasum -a 256 --ignore-missing -c on macOS
 ```
 
 ## Supported Shells
@@ -414,8 +426,9 @@ chmod +x shellrecap
 ```
 
 2. **Binary Not Found**
+The install script prints the line that puts its folder on your `PATH`. For the default folder:
 ```bash
-export PATH=$PATH:$(pwd)
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 3. **macOS: "Apple could not verify shellrecap"**

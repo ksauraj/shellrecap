@@ -99,6 +99,11 @@ jobs:
       - name: Refuse to publish a binary with known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -mode=binary dist/shellrecap-linux-amd64
 
+      # setup.sh and setup.ps1 check every download against these before
+      # installing it
+      - name: Write checksums
+        run: cd dist && sha256sum shellrecap-* > checksums.txt && cat checksums.txt
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
