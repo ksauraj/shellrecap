@@ -4,6 +4,7 @@ package analyzer
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -107,25 +108,127 @@ func unixSources(home, suffix string, getenv func(string) string) []Source {
 		}
 		return paths
 	}
-	zsh := Source{Shell: "zsh", Label: "zsh" + suffix, Home: home,
-		// .histfile is where zsh's first-run setup puts it
-		Paths:  in(".zsh_history", ".histfile"),
-		Config: in(".zshrc", ".zsh_plugins", ".zprofile")}
-	if dir := getenv("ZDOTDIR"); filepath.IsAbs(dir) {
-		zsh.Paths = append(zsh.Paths, filepath.Join(dir, ".zsh_history"))
-		zsh.Config = append(zsh.Config, filepath.Join(dir, ".zshrc"))
+	// What a HISTFILE setting may refer to
+	vars := map[string]string{"HOME": home}
+	for _, name := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		if dir := getenv(name); filepath.IsAbs(dir) {
+			vars[name] = dir
+		}
 	}
+	// HISTFILE is rarely exported, but when it is it belongs to the shell
+	// shellrecap was started from
+	exported := func(shell string) []string {
+		if path := getenv("HISTFILE"); filepath.IsAbs(path) && filepath.Base(getenv("SHELL")) == shell {
+			return []string{path}
+		}
+		return nil
+	}
+
+	zsh := Source{Shell: "zsh", Label: "zsh" + suffix, Home: home,
+		// .histfile is where zsh's first-run setup puts it, and .zhistory
+		// where Prezto does
+		Paths:  in(".zsh_history", ".histfile", ".zhistory"),
+		Config: in(".zshrc", ".zsh_plugins", ".zprofile")}
+	// ZDOTDIR moves zsh's files. It's often set in ~/.zshenv, so it's only
+	// in the environment when shellrecap is started from zsh
+	zdotdir := getenv("ZDOTDIR")
+	if !filepath.IsAbs(zdotdir) {
+		zdotdir = ""
+		if set := assigned(in(".zshenv"), "ZDOTDIR", vars); len(set) > 0 {
+			zdotdir = set[len(set)-1]
+		}
+	}
+	zshSettings := in(".zshenv", ".zprofile", ".zshrc")
+	if zdotdir != "" {
+		vars["ZDOTDIR"] = zdotdir
+		zsh.Paths = append(zsh.Paths, filepath.Join(zdotdir, ".zsh_history"), filepath.Join(zdotdir, ".zhistory"))
+		zsh.Config = append(zsh.Config, filepath.Join(zdotdir, ".zshrc"))
+		zshSettings = append(zshSettings, filepath.Join(zdotdir, ".zprofile"), filepath.Join(zdotdir, ".zshrc"))
+	}
+	zsh.Paths = append(zsh.Paths, assigned(zshSettings, "HISTFILE", vars)...)
+	zsh.Paths = append(zsh.Paths, exported("zsh")...)
+	delete(vars, "ZDOTDIR")
+
+	bash := Source{Shell: "bash", Label: "bash" + suffix, Home: home,
+		Paths:  in(".bash_history"),
+		Config: in(".bashrc", ".bash_profile", ".bash_aliases")}
+	bash.Paths = append(bash.Paths, assigned(in(".bash_profile", ".profile", ".bashrc"), "HISTFILE", vars)...)
+	bash.Paths = append(bash.Paths, exported("bash")...)
+
 	fishData := xdg(getenv, "XDG_DATA_HOME", home, filepath.Join(".local", "share"))
 	fishConfig := xdg(getenv, "XDG_CONFIG_HOME", home, ".config")
 	return []Source{
-		{Shell: "bash", Label: "bash" + suffix, Home: home,
-			Paths:  in(".bash_history"),
-			Config: in(".bashrc", ".bash_profile", ".bash_aliases")},
+		bash,
 		zsh,
 		{Shell: "fish", Label: "fish" + suffix, Home: home,
 			Paths:  []string{filepath.Join(fishData, "fish", "fish_history")},
 			Config: []string{filepath.Join(fishConfig, "fish", "config.fish")}},
 	}
+}
+
+// assignment is a line of a shell's configuration that sets a variable,
+// like HISTFILE=~/.cache/zsh/history or export ZDOTDIR="$HOME/.config/zsh"
+var assignment = regexp.MustCompile(`^\s*(?:export\s+|typeset\s+(?:-\w+\s+)*)?(\w+)=("[^"]*"|'[^']*'|[^\s;#]+)`)
+
+// assigned returns the folders or files the configuration files set the
+// variable name to, leaving out any that can't be worked out without
+// running the shell
+func assigned(files []string, name string, vars map[string]string) []string {
+	var paths []string
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(content), "\n") {
+			m := assignment.FindStringSubmatch(line)
+			if m == nil || m[1] != name {
+				continue
+			}
+			if path, ok := expandSetting(m[2], vars); ok && filepath.IsAbs(path) {
+				paths = append(paths, filepath.Clean(path))
+			}
+		}
+	}
+	return paths
+}
+
+// reference is a variable inside a setting: $HOME, ${HOME} or
+// ${XDG_STATE_HOME:-$HOME/.local/state}
+var reference = regexp.MustCompile(`\$\{(\w+)(?::-([^{}]*))?\}|\$(\w+)`)
+
+// expandSetting works out the path a setting stands for, given the
+// variables that are known. ok is false when it uses anything else.
+func expandSetting(value string, vars map[string]string) (path string, ok bool) {
+	if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') {
+		if value[0] == '\'' {
+			// Nothing is expanded inside single quotes
+			return value[1 : len(value)-1], true
+		}
+		value = value[1 : len(value)-1]
+	} else if value == "~" || strings.HasPrefix(value, "~/") {
+		value = "$HOME" + value[1:]
+	}
+	ok = true
+	path = reference.ReplaceAllStringFunc(value, func(ref string) string {
+		m := reference.FindStringSubmatch(ref)
+		name := m[1] + m[3]
+		if known, found := vars[name]; found {
+			return known
+		}
+		if strings.Contains(ref, ":-") {
+			fallback, fine := expandSetting(m[2], vars)
+			ok = ok && fine
+			return fallback
+		}
+		ok = false
+		return ""
+	})
+	// Command substitutions and the like need the shell
+	if strings.ContainsAny(path, "$`") {
+		ok = false
+	}
+	return path, ok
 }
 
 // crossPlatformSources are PowerShell and Nushell on Linux and macOS

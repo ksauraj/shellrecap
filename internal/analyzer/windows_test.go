@@ -272,6 +272,36 @@ func TestSourcesReadEachFileOnce(t *testing.T) {
 	}
 }
 
+// History moved with HISTFILE or ZDOTDIR is found from the shell's own
+// configuration, since neither is usually exported
+func TestSourcesFollowHISTFILE(t *testing.T) {
+	home := t.TempDir()
+	write(t, filepath.Join(home, ".zshenv"), "export ZDOTDIR=\"$HOME/.config/zsh\"\n")
+	write(t, filepath.Join(home, ".config", "zsh", ".zshrc"),
+		"HISTFILE=\"${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history\" # moved\nHISTFILE=$(mktemp)\n")
+	write(t, filepath.Join(home, ".local", "state", "zsh", "history"), ": 1767268800:0;kubectl get pods\n")
+	write(t, filepath.Join(home, ".bashrc"), "  export HISTFILE=~/.cache/bash_history\n")
+	write(t, filepath.Join(home, ".cache", "bash_history"), "make test\n")
+	// Prezto's default
+	write(t, filepath.Join(home, ".zhistory"), "ls\n")
+
+	s := system{goos: "darwin", home: home, configDir: filepath.Join(home, "Library", "Application Support"), getenv: env(nil)}
+	data := Load(s.sources())
+	if got := commands(data.Histories["zsh"]); !reflect.DeepEqual(got, []string{"ls", "kubectl get pods"}) {
+		t.Errorf("zsh = %q", got)
+	}
+	if got := commands(data.Histories["bash"]); !reflect.DeepEqual(got, []string{"make test"}) {
+		t.Errorf("bash = %q", got)
+	}
+
+	// An exported HISTFILE belongs to the shell shellrecap was started from
+	write(t, filepath.Join(home, "elsewhere"), "git push\n")
+	s.getenv = env(map[string]string{"HISTFILE": filepath.Join(home, "elsewhere"), "SHELL": "/bin/bash"})
+	if got := commands(Load(s.sources()).Histories["bash"]); !reflect.DeepEqual(got, []string{"make test", "git push"}) {
+		t.Errorf("bash with HISTFILE exported = %q", got)
+	}
+}
+
 // PowerShell's sl is Set-Location, not a typo of ls
 func TestPowerShellAliasesAreNotTypos(t *testing.T) {
 	data := InitShellData()

@@ -13,6 +13,7 @@ https://github.com/user-attachments/assets/705de596-6f7d-416b-80a3-3867cfa48cde
   - [Go Install](#go-install)
   - [Manual Installation](#manual-installation)
 - [Supported Shells](#supported-shells)
+  - [macOS](#macos)
   - [Windows and WSL](#windows-and-wsl)
 - [Configuration](#configuration)
 - [Usage](#usage)
@@ -97,8 +98,8 @@ shellrecap reads every shell history it finds and shows them together.
 
 | Shell       | History it reads                                                     | Times saved                        |
 |-------------|----------------------------------------------------------------------|------------------------------------|
-| bash        | `~/.bash_history`                                                    | When `HISTTIMEFORMAT` is set       |
-| zsh         | `~/.zsh_history`, `~/.histfile`, `$ZDOTDIR/.zsh_history`             | With `EXTENDED_HISTORY`            |
+| bash        | `~/.bash_history`, or where your config sets `HISTFILE`              | When `HISTTIMEFORMAT` is set       |
+| zsh         | `~/.zsh_history`, `~/.histfile`, `~/.zhistory`, the same in `$ZDOTDIR`, or where your config sets `HISTFILE` | With `EXTENDED_HISTORY` |
 | fish        | `~/.local/share/fish/fish_history`                                   | Always                             |
 | PowerShell  | PSReadLine's history: `%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine` on Windows, `~/.local/share/powershell/PSReadLine` elsewhere | Never |
 | cmd         | Clink's history, `%LOCALAPPDATA%\clink\clink_history`               | With `clink set history.time_stamp save` |
@@ -123,6 +124,27 @@ clink set history.time_stamp save
 The Shell Configuration card in the Overview also reads each shell's aliases, environment variables
 and plugins: from `~/.bashrc` and the like, PowerShell's profile (`Set-Alias`, one-line functions,
 `$env:` and `Import-Module`), Nushell's `config.nu` and `env.nu`, and Clink's scripts.
+
+A `HISTFILE` or `ZDOTDIR` set in `~/.zshenv`, `~/.zshrc`, `~/.bashrc` and the like is followed, as
+long as it's a plain path: `~`, `$HOME`, `$ZDOTDIR` and the `XDG_*_HOME` folders are understood,
+one worked out by running a command isn't.
+
+### macOS
+
+The zsh that comes with macOS doesn't save times and keeps only your last 1,000 commands, so a
+Mac that was never set up gets a short Recap of all its history, without the heatmap, the hours
+you work or streaks. Add this to `~/.zshrc` and next year's Recap has everything:
+
+```bash
+setopt EXTENDED_HISTORY
+HISTSIZE=50000
+SAVEHIST=50000
+```
+
+Oh My Zsh and Prezto already do this. On macOS your choices are saved in
+`~/Library/Application Support/shellrecap` and AI slides are cached in
+`~/Library/Caches/shellrecap`. Sharing uses the clipboard, browser and Finder that come with
+macOS, so there's nothing else to install.
 
 ### Windows and WSL
 
@@ -224,7 +246,8 @@ On the free tier, Google may use what's sent to improve its products.
 2. Open [console.groq.com/keys](https://console.groq.com/keys) and click **Create API Key**.
 3. Copy the key straight away, Groq only shows it once. It starts with `gsk_`.
 
-Pasted keys are saved to `keys.json` next to your config (`~/.config/shellrecap` on Linux),
+Pasted keys are saved to `keys.json` next to your config (`~/.config/shellrecap` on Linux,
+`~/Library/Application Support/shellrecap` on macOS),
 readable only by you, and come first: then `GEMINI_API_KEY` / `GROQ_API_KEY`, then any key built
 into shellrecap. Press `d` in the panel to remove a saved key.
 
@@ -242,9 +265,9 @@ provider has a backup model for when its preferred one is overloaded. Both work 
 | `GROQ_API_KEY`         | Groq API key, used when none was pasted in with `a`              |
 | `GEMINI_MODEL`         | Gemini model to use when `--model` isn't given                   |
 | `GROQ_MODEL`           | Groq model to use when `--model` isn't given                     |
-| `SHELLRECAP_CACHE_DIR` | Where AI slides are cached, defaults to `~/.cache/shellrecap` on Linux |
+| `SHELLRECAP_CACHE_DIR` | Where AI slides are cached, defaults to `~/.cache/shellrecap` on Linux and `~/Library/Caches/shellrecap` on macOS |
 | `SHELLRECAP_SHARE_DIR` | Where share images are saved, defaults to a `shellrecap` folder in Pictures |
-| `SHELLRECAP_CONFIG_DIR` | Where your theme and share choices are saved, defaults to `~/.config/shellrecap` on Linux |
+| `SHELLRECAP_CONFIG_DIR` | Where your theme and share choices are saved, defaults to `~/.config/shellrecap` on Linux and `~/Library/Application Support/shellrecap` on macOS |
 | `SHELLRECAP_THEME`     | Color theme, like `--theme`                                      |
 | `SHELLRECAP_BACKGROUND` | Your terminal's background color, like `#300a24`, for the `auto` theme |
 
@@ -348,7 +371,8 @@ Press `c` in the share menu to customize what's created:
 | Image theme   | `dark`, `black` (pitch black) or `light`                                        |
 
 Your choices are saved in `~/.config/shellrecap/config.json` on Linux
-(`%APPDATA%\shellrecap\config.json` on Windows) and used by `shellrecap share` too. Set
+(`~/Library/Application Support/shellrecap/config.json` on macOS,
+`%APPDATA%\shellrecap\config.json` on Windows) and used by `shellrecap share` too. Set
 `SHELLRECAP_CONFIG_DIR` to keep them somewhere else.
 
 On Linux, copying to the clipboard needs `wl-copy` (Wayland) or `xclip` (X11). Without them, or
@@ -394,16 +418,24 @@ chmod +x shellrecap
 export PATH=$PATH:$(pwd)
 ```
 
-3. **Windows: no history found**
+3. **macOS: "Apple could not verify shellrecap"**
+A binary downloaded with a browser is quarantined, and shellrecap isn't notarized. The install
+script takes care of it. For a download of your own, clear the quarantine, or allow it under
+System Settings → Privacy & Security → Open Anyway:
+```bash
+xattr -d com.apple.quarantine shellrecap-darwin-arm64
+```
+
+4. **Windows: no history found**
 cmd doesn't save history unless [Clink](https://chrisant996.github.io/clink/) is installed. If
 your PowerShell history is somewhere unusual, check where PSReadLine keeps it with
 `(Get-PSReadLineOption).HistorySavePath`.
 
-4. **Git Bash: the app doesn't respond to keys**
+5. **Git Bash: the app doesn't respond to keys**
 Run it as `winpty ./shellrecap.exe`, or from Git Bash inside Windows Terminal. The install script
 does this for you.
 
-5. **API Key Issues**
+6. **API Key Issues**
 Press `a` to paste a key and see which key each provider is using. Or set the keys at runtime,
 or build with them:
 ```bash
